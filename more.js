@@ -34,18 +34,6 @@ document.head.append(mk('style',{textContent:`
 #hero{position:fixed;left:50%;top:43%;width:min(54vh,72vw);height:min(54vh,72vw);margin:calc(min(54vh,72vw)/-2) 0 0 calc(min(54vh,72vw)/-2);border-radius:4px;z-index:2;box-shadow:0 40px 90px #000d,0 0 0 1px #0006;pointer-events:none}
 .walls #wall{opacity:1}.listen.walls #stage,.listen.walls #guest{opacity:0!important}
 .walls::after{content:"";position:fixed;inset:62% 0 0;z-index:2;background:linear-gradient(#0000,#000c);pointer-events:none}.walls #amb{z-index:3;color:#fff;text-shadow:0 2px 20px #000}
-#month{width:100vw;height:100%;max-width:100vw;max-height:100%;margin:0;border:0;border-radius:0;padding:22px clamp(18px,4vw,60px) 40px;background:var(--pb);color:var(--pi);overflow:auto;-webkit-backdrop-filter:none;backdrop-filter:none}
-#month nav{display:flex;gap:8px;justify-content:flex-end}#month nav button{border-color:currentColor;color:inherit;background:none}#month nav .prev{margin-right:auto}
-#month h1{margin:14px 0 10px;font:800 clamp(3.6rem,17vw,15rem)/.8 'Bricolage Grotesque',sans-serif;letter-spacing:-.035em;margin-left:-.03em}
-#month>p{margin:0 0 26px;font-size:1.1rem}
-.sky5{display:flex;align-items:flex-end;gap:clamp(8px,1.4vw,20px);border-bottom:6px solid;margin-bottom:26px}
-.sky5 button{all:unset;cursor:pointer;flex:var(--w) 1 0;min-width:0}.sky5 button:focus-visible{outline:4px solid}
-.sky5 img{display:block;width:100%;aspect-ratio:1;box-shadow:0 0 26px #0005}
-.cap5{margin:-14px 0 30px;font-size:1.15rem;line-height:1.35}.cap5 b{font-weight:800}
-.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:26px 40px}
-.lists h2{margin:0 0 8px;font-size:1.5rem;letter-spacing:-.02em}.lists ol,.lists ul{margin:0;padding:0;list-style:none}
-.lists li{padding:7px 0;border-top:1px solid color-mix(in srgb,currentColor 30%,#0000);line-height:1.3;font-weight:600}.lists li small{display:block;font-weight:400;opacity:.8;font-size:.9rem}
-@media(max-width:700px){.sky5{flex-wrap:wrap}.sky5 button:first-child{flex:1 0 100%}.sky5 button{flex:1 1 0}}
 @media(prefers-reduced-motion:reduce){#wall div,.vin.turn{animation:none}}
 `}));
 
@@ -223,36 +211,6 @@ new MutationObserver(()=>{
 const pickShow=mk('select',{onchange:e=>set('show',e.target.value)});
 [['both','Take turns'],['wall','Wall of records'],['album','One album']].forEach(([v,n])=>pickShow.append(new Option(n,v)));pickShow.value=get('show','both');pickShow.setAttribute('aria-label','What the display shows');pickShow.style.cssText='width:100%;border-radius:14px;min-height:44px';
 lookB.append(mk('h3',{textContent:'What the display shows'}),pickShow);
-
-/* ---------- your month in records ---------- */
-const poster=mk('dialog',{id:'month'});$('app').append(poster);
-const keyNow=()=>{const d=new Date(Date.now()-14*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
-async function snap(){
-  const [a,t1,t2]=await Promise.all(['/me/top/artists?limit=10&time_range=short_term','/me/top/tracks?limit=50&time_range=short_term','/me/top/tracks?limit=50&offset=50&time_range=short_term'].map(p=>api(p)));
-  const T=[...(t1?.items||[]),...(t2?.items||[])],A={};
-  T.forEach((t,i)=>{if(t.album.album_type==='single')return;const x=A[t.album.id]||={...slim(t.album),s:0};x.s+=110-i});
-  const m=get('months',{}),k=keyNow();
-  m[k]={at:Date.now(),albums:Object.values(A).sort((x,y)=>y.s-x.s).slice(0,6),artists:(a?.items||[]).slice(0,6).map(x=>x.name),songs:T.slice(0,6).map(t=>[t.name,t.artists.map(x=>x.name).join(', ')])};
-  Object.keys(m).sort().slice(0,-24).forEach(x=>delete m[x]);set('months',m);return k;
-}
-async function show(k){
-  const m=get('months',{}),d=m[k],keys=Object.keys(m).sort(),i=keys.indexOf(k),when=new Date(k+'-15T12:00'),name=x=>new Date(x+'-15T12:00').toLocaleDateString('en-US',{month:'long'});
-  const pal=d.albums[0]?await sample(d.albums[0].img):null,v=pal&&pal.map(toHsl).sort((a,b)=>b[1]*(1-Math.abs(b[2]-.5))-a[1]*(1-Math.abs(a[2]-.5)))[0];
-  const bg=v?hsl(v[0],Math.min(.85,v[1]),Math.max(.22,Math.min(.6,v[2]*.8))):[.55,.2,.12],lin=lum(bg.map(c=>c<=.04?c/12.9:((c+.055)/1.055)**2.4));
-  poster.style.setProperty('--pb',rgb(bg));poster.style.setProperty('--pi',lin>.18?'#140d08':'#fffaf0');
-  const nav=mk('nav');if(i>0)nav.append(mk('button',{className:'prev',textContent:name(keys[i-1]),onclick:()=>show(keys[i-1])}));if(i<keys.length-1)nav.append(mk('button',{textContent:name(keys[i+1]),onclick:()=>show(keys[i+1])}));nav.append(mk('button',{textContent:'Close',onclick:()=>poster.close()}));
-  const list=(t,l,tag='ol')=>l.length?mk('section',{},mk('h2',{textContent:t}),mk(tag,{},...l.map(x=>{const li=mk('li',{textContent:Array.isArray(x)?x[0]:x});if(Array.isArray(x)&&x[1])li.append(mk('small',{textContent:x[1]}));return li}))):'';
-  const finds=Object.values(get('radioFb',{}).up||{}).filter(x=>x.at&&x.at>d.at-31*864e5&&x.at<=d.at+864e5).sort((a,b)=>b.at-a.at).slice(0,6).map(x=>[x.song||x.n,x.song?x.n:'']);
-  const top=d.albums[0];
-  poster.replaceChildren(nav,mk('h1',{textContent:name(k)}),mk('p',{textContent:'What you played most in the four weeks up to '+new Date(d.at).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}),
-    ...(top?[mk('div',{className:'sky5'},...d.albums.map((a,j)=>{const im=new Image();im.src=a.img;im.alt=a.name+' by '+a.by;const b=mk('button',{title:a.name+' by '+a.by,onclick:()=>{poster.close();const s=shelf.findIndex(x=>x.id===a.id);if(s>=0)go(s);else play(a)}},im);b.style.setProperty('--w',[10,6.6,5.2,4.2,3.5,3][j]);return b})),
-      mk('p',{className:'cap5'},mk('b',{textContent:top.name}),' by '+top.by+(d.albums.length>1?', followed by '+d.albums.slice(1).map(a=>a.name).join(', '):''))]:[]),
-    mk('div',{className:'lists'},list('Artists',d.artists),list('Songs',d.songs),list('Radio finds',finds,'ul')));
-  poster.scrollTop=0;if(!poster.open)poster.showModal();
-}
-const head=q('header');
-head.insertBefore(mk('button',{textContent:'Your month in records',onclick:run(async()=>{head.hidden=true;say('Printing your poster');let k;try{k=await snap()}catch(e){k=Object.keys(get('months',{})).sort().at(-1);if(!k)throw e}say('');await show(k)})}),q('#look'));
-if(get('tok2',null)&&Date.now()-(get('months',{})[keyNow()]?.at||0)>20*36e5)setTimeout(()=>snap().catch(()=>{}),9000);
 
 /* ---------- small upkeep ---------- */
 setInterval(()=>{

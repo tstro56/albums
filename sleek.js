@@ -443,5 +443,6 @@ setInterval(()=>{
   if(auto.checked&&playing&&Date.now()-active>60000&&!document.querySelector('dialog[open],.sheet.open,.flip.on')&&!body.classList.contains('listen'))listen(true,false);
 },300);
 if(PHOTOS[scene]){const want=scene;scene=from='color';load(want).then(()=>{scene=want;mix=0}).catch(()=>{})}
+window.shelfUI={mk,icon,sheet,open};
 draw();
 })();

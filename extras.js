@@ -57,7 +57,7 @@ css.textContent=`
 #guest.singing .lyr{display:block}#guest.singing header{display:none}
 #app:has(#guest) #cap{visibility:hidden}
 #app:has(#guest) #recs{opacity:0}
-#guest{overflow:visible}#guest canvas,#guest .cover{border-radius:6px}#guest .cover{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}#guest.back .cover,#guest.singing .cover{display:none}#guest:not(.back) header{display:none}#guest footer{bottom:auto;top:calc(100% + 12px)}
+#guest{overflow:visible}#guest canvas,#guest .cover{border-radius:6px}#guest .cover{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}#guest.back .cover,#guest.singing .cover{display:none}#guest:not(.back) header{display:none}#guest:not(.back) .next,#guest.singing .turn{display:none}#guest footer{white-space:nowrap;bottom:auto;top:calc(100% + 12px)}
 @media(max-height:620px){#cap{display:none}}
 `;
 document.head.append(css);
@@ -153,7 +153,7 @@ $('vol').onchange=e=>{send('volume?volume_percent='+e.target.value);e.target.blu
 $('jump').onclick=jump;
 $('rnd').onclick=()=>{
   if(shelf.length<2) return;
-  stopSinging();hideGuest();
+  stopSinging();hideGuest();window.touched=Date.now();
   let i;do{i=Math.floor(Math.random()*shelf.length)}while(i===target);
   go(i);
 };
@@ -235,6 +235,7 @@ function watchGuest(){
   if(!t){seen=null;return}
   if(guest){guest.querySelector('header b').textContent=t.name;guest.querySelector('header span').textContent=t.artists.map(x=>x.name).join(', ')}
   if(t.id===seen||!st.is_playing||drag) return;
+  if(seen&&!kara&&(Date.now()-(window.touched||0)<8000||document.querySelector('dialog[open]'))) return;
   seen=t.id;
   if(kara) return;
   if(k>=0) go(k); else showGuest();
@@ -249,10 +250,13 @@ function addPlaying(){
 function showGuest(){
   if(guest||!st?.item) return;
   guest=document.createElement('section');guest.id='guest';guest.dataset.album=st.item.album.id;
-  guest.innerHTML='<canvas></canvas><header><b></b><span></span></header><div class="lyr"></div><img class="cover" alt="Album cover" title="Flip over"><footer><button class="main">Add to shelf</button><button>Not now</button></footer>';
+  guest.innerHTML='<canvas></canvas><header><b></b><span></span></header><div class="lyr"></div><img class="cover" alt="Album cover" title="Flip over"><footer><button class="main">Add to shelf</button><button>Not now</button><button class="turn">Flip</button><button class="next">Change rider</button></footer>';
   guest.querySelector('b').textContent=st.item.name;
   guest.querySelector('header span').textContent=st.item.artists.map(x=>x.name).join(', ');
-  const [yes,no]=guest.querySelectorAll('footer button');
+  const [yes,no,turn,next]=guest.querySelectorAll('footer button');
+  turn.onclick=()=>guest.classList.toggle('back');
+  next.onclick=()=>{const k=Object.keys(RIDERS);rider=k[(k.indexOf(rider)+1)%k.length]};
+  const pickR=get('rider','mix');rider=RIDERS[pickR]?pickR:Object.keys(RIDERS)[Math.floor(Math.random()*4)];
   yes.onclick=addPlaying;no.onclick=()=>{stopSinging();hideGuest()};
   const g=guest,c=g.querySelector('.cover');c.src=st.item.album.images[0]?.url||'';c.onclick=()=>g.classList.add('back');g.querySelector('canvas').onclick=()=>g.classList.remove('back');$('app').append(guest);ride(guest.querySelector('canvas'));
 }
@@ -262,6 +266,12 @@ function guestLyrics(){
   guest.classList.add('singing');
   return guest.querySelector('.lyr');
 }
+const RIDERS={
+  dirt:{line:'#f0b35a',fill:'#0d0907',puff:'#f0b35a',up:13,flips:1},
+  road:{line:'#f2efe9',fill:'#22262c',puff:'#8a929c',up:6,flips:0},
+  surf:{line:'#c9f6f5',fill:'#0b5a78',puff:'#e6fbfb',up:9,flips:0},
+  ski:{line:'#ffffff',fill:'#c3d3e6',puff:'#ffffff',up:13,flips:1}};
+let rider='dirt';
 function ride(cv){
   const c=cv.getContext('2d'),W=600,H=600;cv.width=W;cv.height=H;
   const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -285,7 +295,25 @@ function ride(cv){
     line([[0,-66],[18,-52],[28,-52]],'#f0b35a',8);
     dot(8,-84,14,'#f6ecdd');line([[8,-86],[24,-84]],'#1d1512',7);line([[0,-97],[26,-93]],'#e2572b',5);
   }
+  function road(){
+    c.strokeStyle='#14171a';[-46,46].forEach(x=>{c.lineWidth=4;c.beginPath();c.arc(x,0,29,0,7);c.stroke();for(let k=0;k<8;k++){const a=wheel*1.4+k*.785;line([[x,0],[x+Math.cos(a)*27,Math.sin(a)*27]],'#9aa3ad88',1)}c.strokeStyle='#14171a'});
+    line([[-46,0],[-8,2],[32,-40],[-18,-42],[-46,0]],'#18a0b0',5);line([[-18,-42],[-8,2]],'#18a0b0',5);line([[32,-46],[46,0]],'#e9e9e9',4);line([[30,-48],[44,-50],[48,-40]],'#e9e9e9',4);line([[-26,-50],[-10,-50]],'#14171a',6);
+    const a=wheel*.7,fx=-8+Math.cos(a)*10,fy=4+Math.sin(a)*10;line([[-16,-54],[6,-30],[fx,fy]],'#20262d',9);line([[-14,-56],[16,-82]],'#e8483b',15);line([[16,-80],[28,-62],[44,-54]],'#e8b18c',7);
+    dot(28,-94,11,'#e8b18c');c.fillStyle='#f4f4f2';c.beginPath();c.ellipse(27,-99,16,9,.2,0,7);c.fill();
+  }
+  function surf(){
+    c.save();c.translate(0,20);c.rotate(-.06);c.fillStyle='#ff7d55';c.beginPath();c.ellipse(4,4,82,9,0,0,7);c.fill();line([[-70,3],[80,3]],'#fff3e4',3);c.restore();
+    line([[-28,18],[-34,-8],[-8,-26]],'#e3a982',11);line([[34,18],[26,-10],[-8,-26]],'#e3a982',11);line([[-24,-8],[-6,-26],[20,-8]],'#ffd23f',15);
+    line([[-6,-28],[8,-62]],'#e3a982',17);const w=Math.sin(phase*.03)*8;line([[8,-60],[46,-66+w]],'#e3a982',8);line([[6,-60],[-32,-58-w]],'#e3a982',8);
+    dot(16,-80,13,'#e3a982');line([[6,-86],[16,-94],[26,-86]],'#6a3a1c',9);
+  }
+  function ski(){
+    line([[-66,27],[58,27],[74,18]],'#e23b4e',6);line([[-14,24],[8,0],[-14,-24]],'#25345c',13);dot(-12,22,9,'#1a1d24');
+    line([[-14,-24],[14,-56]],'#19b5a5',20);line([[10,-54],[30,-34],[42,-40]],'#19b5a5',9);line([[42,-44],[-10,22]],'#8b95a3',3);
+    dot(22,-74,14,'#f2f4f8');line([[24,-76],[36,-73]],'#ff9d2e',8);line([[10,-60],[-14,-66+Math.sin(phase*.05)*6]],'#ffd23f',6);
+  }
   function frame(t){
+    const R=RIDERS[rider],body={dirt:bike,road,surf,ski}[rider];
     raf2=requestAnimationFrame(frame);
     const dt=Math.min(3,(t-last)/16.7||1);last=t;
     const go_=st?.is_playing&&!still;
@@ -294,7 +322,7 @@ function ride(cv){
     const ground=wave(230)-30,slope=Math.atan2(wave(276)-wave(186),90);
     if(!air){
       y=ground;tilt+=(slope-tilt)*.25;wait-=dt;
-      if(go_&&wait<0&&slope<-.05){air=true;vy=-13-Math.random()*3;jumps++;flips=jumps%3===0?1:0;spin=0}
+      if(go_&&wait<0&&slope<-.05){air=true;vy=-R.up-Math.random()*3;jumps++;flips=R.flips&&jumps%3===0?1:0;spin=0}
     }else{
       vy+=.48*dt;y+=vy*dt;
       if(flips&&spin<6.283)spin=Math.min(6.283,spin+.13*dt);
@@ -306,16 +334,16 @@ function ride(cv){
     for(let k=0;k<34;k++){const h=14+(go_?Math.abs(Math.sin(t/180+k*.7)*Math.sin(t/410+k*1.9))*90:6);c.fillStyle='#e9b6722e';c.fillRect(12+k*17,330-h/2,7,h)}
     [['#3f6f8f66',34,1.3],['#e2572b88',18,.8]].forEach(([col,off,sp])=>{const pts=[];for(let x=0;x<=W;x+=8)pts.push([x,455+off+Math.sin((x+phase*sp)*.022+off)*amp*.7]);line(pts,col,4)});
     const top=[];for(let x=0;x<=W;x+=6)top.push([x,wave(x)]);
-    c.fillStyle='#0d0907';c.beginPath();c.moveTo(0,H);top.forEach(p=>c.lineTo(p[0],p[1]));c.lineTo(W,H);c.fill();
-    line(top,'#f0b35a',5);
+    c.fillStyle=R.fill;c.beginPath();c.moveTo(0,H);top.forEach(p=>c.lineTo(p[0],p[1]));c.lineTo(W,H);c.fill();
+    line(top,R.line,5);if(go_&&!air&&rider!=='road'&&Math.random()<.6)dust.push({x:178,y:ground+28,vx:-3-Math.random()*4,vy:-Math.random()*3,l:.7});
     dust=dust.filter(p=>(p.l-=.035*dt)>0);
-    dust.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.3*dt;c.globalAlpha=p.l;dot(p.x,p.y,4,'#f0b35a');c.globalAlpha=1});
-    c.save();c.translate(230,y);c.rotate(tilt-spin);c.lineCap='round';c.lineJoin='round';bike();c.restore();
+    dust.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.3*dt;c.globalAlpha=p.l;dot(p.x,p.y,4,R.puff);c.globalAlpha=1});
+    c.save();c.translate(230,y);c.rotate(tilt-spin);c.lineCap='round';c.lineJoin='round';body();c.restore();
   }
   raf2=requestAnimationFrame(frame);
 }
 $('add').onclick=addPlaying;$('add').hidden=true;
-['pointerdown','wheel','keydown'].forEach(e=>stage.addEventListener(e,()=>{if(guest){if(kara)stopSinging();hideGuest()}},{passive:true}));
+['pointerdown','wheel','keydown'].forEach(e=>stage.addEventListener(e,()=>{window.touched=Date.now();if(guest){if(kara)stopSinging();hideGuest()}},{passive:true}));
 
 const NAME='My albums shelf';
 let pid=null,ready=false,saved='',queue=Promise.resolve();

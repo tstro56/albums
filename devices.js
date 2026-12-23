@@ -1,0 +1,87 @@
+(()=>{
+/* ---------- iPhone zoom ---------- */
+const meta=document.querySelector('meta[name=viewport]'),plain=meta.content,vv=window.visualViewport;
+const unzoom=()=>{meta.content=plain+', maximum-scale=1';setTimeout(()=>meta.content=plain,350)};
+const typing=()=>/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)&&document.activeElement.type!=='range';
+const fix=document.createElement('button');fix.id='unzoom';fix.textContent='Reset zoom';fix.hidden=true;fix.onclick=unzoom;$('app').append(fix);
+let zt=0;
+function zoomed(){
+  clearTimeout(zt);
+  const s=vv.scale,big=s>1.02;document.documentElement.classList.toggle('zoomed',big);
+  if(!big){fix.hidden=true;return}
+  zt=setTimeout(()=>{
+    if(typing()) return;
+    if(vv.scale<1.3){unzoom();return}
+    fix.hidden=false;fix.style.transform=`translate(${vv.offsetLeft+vv.width/2}px,${vv.offsetTop+vv.height-34/vv.scale}px) translate(-50%,-50%) scale(${1/vv.scale})`;
+  },500);
+}
+if(vv){vv.addEventListener('resize',zoomed);vv.addEventListener('scroll',zoomed)}
+addEventListener('focusout',()=>setTimeout(()=>{if(vv?.scale>1.02&&!typing())unzoom()},150));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vv?.scale>1.02&&!typing())unzoom()});
+
+/* ---------- where it plays ---------- */
+const ui=window.shelfUI,css=document.createElement('style');
+css.textContent=`#unzoom{position:fixed;left:0;top:0;z-index:30;background:#fff;color:#111;border:0;font-weight:600;padding:11px 18px;box-shadow:0 8px 26px #000a}
+.zoomed #stage{touch-action:pinch-zoom!important}
+#dv svg,.dvs svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sleek #bar #dv{width:auto;max-width:138px;min-width:44px;padding:0 10px;border-radius:99px;display:flex;align-items:center;gap:7px}
+#dv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}#dv svg{flex:none}
+.sleek #bar #dv.away{color:var(--acc)}
+@media(min-width:701px){.sleek #ctl>span{width:188px}}
+@media(max-width:700px){#dv span{display:none}.sleek #bar #dv{width:40px;min-width:0;padding:0;justify-content:center}}
+.dvs{display:grid;gap:8px;margin-top:14px}.dvs button{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:center;text-align:left;padding:13px 14px;border-radius:16px;border:2px solid #0000;background:#7f7f7f1f;min-height:56px}
+.dvs b,.dvs small{display:block;line-height:1.25}.dvs small{opacity:.75}.dvs [aria-pressed=true]{border-color:var(--acc)}
+#where p{line-height:1.45}#where .go{display:block;text-align:center;text-decoration:none;padding:14px;border-radius:99px;background:var(--acc);color:var(--on);font-weight:600;margin:16px 0 8px}`;
+document.head.append(css);
+if(!ui) return;
+const {mk,icon,sheet,open}=ui,HERE={Smartphone:'phone',Tablet:'tablet',Computer:'computer'}[KIND];
+const SHAPE={Smartphone:'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',Tablet:'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',Computer:'M4 5h16v11H4zM2 20h20'},SPEAKER='M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M12 11a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M12 7h0';
+const [s,box]=sheet('where','Play on');
+const note=mk('p'),list=mk('div',{className:'dvs'}),link=mk('a',{className:'go',href:'spotify:',textContent:'Open Spotify on this '+HERE}),help=mk('p',{textContent:'Play any song there for a second, then come back here. This '+HERE+' will connect by itself.'});
+note.setAttribute('role','status');box.append(note,list,link,help);
+const b=mk('button',{id:'dv',onclick:()=>{open(s);if(s.classList.contains('open'))look()}});$('shuf').before(b);
+let waiting=null,want=0,timer=0;
+function chip(on){
+  const d=window.nowSt?.device?.id?window.nowSt.device:on,name=d?.name||'Pick a device';
+  b.innerHTML=icon(SHAPE[d?.type]||SPEAKER)+'<span></span>';b.lastChild.textContent=name;
+  b.title=d?'Playing on '+name+'. Tap to change.':'Pick a device';b.setAttribute('aria-label',b.title);
+  b.classList.toggle('away',!!d&&d.type!==KIND);
+}
+const mine=()=>deviceList.find(x=>x.type===KIND);
+window.devicesChanged=on=>{
+  chip(on);
+  const now=window.nowSt?.device?.id;
+  list.replaceChildren(...deviceList.map(d=>{
+    const live=d.id===now&&window.nowSt?.is_playing,x=mk('button',{onclick:run(async()=>{await choose(d)})});
+    x.innerHTML=icon(SHAPE[d.type]||SPEAKER)+'<span><b></b><small></small></span>';x.querySelector('b').textContent=d.name;x.querySelector('small').textContent=live?'Playing now':d.type==='Smartphone'?'Phone':d.type;
+    x.setAttribute('aria-pressed',d.id===on?.id&&(!waiting||live));return x}));
+  const missing=!mine();link.hidden=help.hidden=!missing;
+  note.textContent=waiting?(deviceList.length?'Where should this play?':'Spotify is not open anywhere yet.'):deviceList.length?(missing?'Do not see this '+HERE+'? Spotify only shows devices with its app open.':''):'Spotify is not open anywhere yet.';
+  note.hidden=!note.textContent;
+};
+async function choose(d){
+  const w=waiting;waiting=null;want=0;
+  if(w){picked=d.id;pickedAt=Date.now();set('here',d.id);$('dev').value=d.id;open(null);w(d);return}
+  await useDevice(d.id);say('Now playing on '+d.name);setTimeout(()=>say(''),2500);open(null);setTimeout(()=>window.pollNow?.(),700);
+}
+window.askDevice=()=>{
+  if(document.querySelector('dialog[open]')) return Promise.resolve(deviceList[0]);
+  waiting?.(null);
+  return new Promise(ok=>{waiting=ok;window.devicesChanged(null);if(!s.classList.contains('open'))open(s);look()});
+};
+async function look(){
+  clearTimeout(timer);
+  if(!s.classList.contains('open')&&!want) return;
+  try{await findDevices()}catch{}
+  const m=mine();
+  if(m&&(want||(waiting&&!document.hidden))){want=0;try{await choose(m)}catch(e){say(e.message)}return}
+  if(want&&Date.now()>want) want=0;
+  timer=setTimeout(look,2500);
+}
+link.addEventListener('click',()=>{want=Date.now()+18e4});
+new MutationObserver(()=>{if(!s.classList.contains('open')&&waiting){const w=waiting;waiting=null;w(null)}}).observe(s,{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||$('app').hidden)return;if(want||s.classList.contains('open'))look();else findDevices().catch(()=>{})});
+setInterval(()=>{if(!document.hidden&&!$('app').hidden&&!s.classList.contains('open'))findDevices().catch(()=>{})},25000);
+let last='';setInterval(()=>{const d=window.nowSt?.device,k=d?d.id+d.name:'';if(k!==last){last=k;chip(null)}},1000);
+chip(null);
+})();

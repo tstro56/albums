@@ -18,7 +18,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{color:var(--ink);background:#140e0b;font:15px/1.45 "Avenir Next",system-ui,sans-serif;overflow:hidden}
-button,input,select{font:inherit;color:inherit;background:#ffffff12;border:1px solid #ffffff26;border-radius:99px;padding:9px 16px;max-width:100%}
+html,body,button,a{touch-action:manipulation}html{-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit;background:#ffffff12;border:1px solid #ffffff26;border-radius:99px;padding:9px 16px;max-width:100%}input,select{font-size:16px}
 select option{background:#211713}button{cursor:pointer}.main{background:var(--acc);border-color:var(--acc);color:#261706}
 [hidden]{display:none!important}
 #bg,#bg>*,#fx{position:fixed;inset:0;pointer-events:none}#bg{z-index:-1;overflow:hidden}
@@ -128,20 +129,42 @@ $('login').onclick=async()=>{
 async function api(path,opt={}){
   if(Date.now()>get('tok2').x) await token({grant_type:'refresh_token',refresh_token:get('tok2').r});
   const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+get('tok2').a}});
-  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error?.message||'Spotify error '+r.status)}
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(/no active device|device not found/i.test(e.error?.message)?NOWHERE:e.error?.message||'Spotify error '+r.status)}
   const t=await r.text(); try{return JSON.parse(t)}catch{return null}
 }
 const run=f=>async(...a)=>{try{say('');await f(...a)}catch(e){say(e.message)}};
 
-const devices=run(async()=>{
-  const d=(await api('/me/player/devices')).devices;
-  $('dev').replaceChildren(...d.map(x=>new Option(x.name,x.id,false,x.id===get('dev',''))));
-  if(!d.length) say('No devices found. Open Spotify, play a second of anything, then tap Refresh.');
-});
+/* Which device to play on: your pick, then whatever is playing, then your last choice here, then this kind of device. */
+const KIND=/iPhone|iPod|Android.*Mobile/.test(navigator.userAgent)?'Smartphone':/iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&!/Windows/.test(navigator.userAgent))?'Tablet':'Computer';
+const NOWHERE='Spotify is not open on any device. Open it, play a second of anything, then come back.';
+let deviceList=[],picked='',pickedAt=0,sure=true;
+async function findDevices(){
+  const [d,p]=await Promise.all([api('/me/player/devices'),api('/me/player').catch(()=>null)]);
+  const l=(d?.devices||[]).filter(x=>x.id&&!x.is_restricted),on=p?.device,by=id=>l.find(x=>x.id===id);
+  if(on?.id&&!on.is_restricted&&!by(on.id)) l.push(on);
+  const live=p?.is_playing?by(on?.id):null;
+  if(picked&&live&&live.id!==picked&&Date.now()-pickedAt>12000) picked='';
+  const known=by(picked)||live||by(get('here',''))||l.find(x=>x.type===KIND),best=known||l.find(x=>x.is_active)||l[0];
+  deviceList=l;sure=!!known;
+  $('dev').replaceChildren(...l.map(x=>new Option(x.name,x.id,false,x.id===best?.id)));
+  window.devicesChanged?.(best);
+  return best;
+}
+async function pickDevice(){
+  const b=await findDevices();
+  if((!b||!sure)&&window.askDevice) return window.askDevice();
+  if(!b) throw Error(NOWHERE);
+  return b;
+}
+async function useDevice(id){
+  picked=id;pickedAt=Date.now();set('here',id);$('dev').value=id;
+  if(window.nowSt?.device?.id!==id) await api('/me/player',{method:'PUT',body:JSON.stringify({device_ids:[id],play:!!window.nowSt?.is_playing})});
+}
+const devices=run(async()=>{if(!await findDevices()) say(NOWHERE)});
 const play=run(async(a,i)=>{
-  if(!$('dev').value) throw Error('Open Spotify on a device, then tap Refresh.');
-  await api('/me/player/play?device_id='+$('dev').value,{method:'PUT',body:JSON.stringify({context_uri:'spotify:album:'+a.id,...(i!=null&&{offset:{position:i}})})});
-  say('Playing '+a.name); playing=a.id; mark(); setTimeout(()=>say(''),2500);
+  const on=await pickDevice();if(!on) return;
+  await api('/me/player/play?device_id='+on.id,{method:'PUT',body:JSON.stringify({context_uri:'spotify:album:'+a.id,...(i!=null&&{offset:{position:i}})})});
+  say('Playing '+a.name+' on '+on.name); playing=a.id; mark(); setTimeout(()=>say(''),2800);
 });
 function tile(a,tap,remove){
   const d=document.createElement('div'),b=document.createElement('button'),i=new Image(),n=document.createElement('b'),s=document.createElement('small');
@@ -309,7 +332,7 @@ $('close').onclick=()=>$('dlg').close();
 $('scene').value=$('bg').className=get('scene','');
 $('scene').onchange=e=>{$('bg').className=e.target.value;set('scene',e.target.value)};
 addEventListener('resize',kick);
-$('dev').onchange=()=>set('dev',$('dev').value);
+$('dev').onchange=run(()=>useDevice($('dev').value));
 $('ref').onclick=devices;
 
 const menu=v=>{document.querySelector('header').hidden=!v;$('more').setAttribute('aria-expanded',v)};
@@ -341,10 +364,11 @@ requestAnimationFrame(fx);
   }catch(e){alert(e.message)}
 })();
 </script>
-<script src="extras.js?v=8"></script>
-<script src="sleek.js?v=7"></script>
-<script src="radio.js?v=2"></script>
+<script src="extras.js?v=9"></script>
+<script src="sleek.js?v=8"></script>
+<script src="radio.js?v=3"></script>
 <script src="more.js?v=3"></script>
-<script src="month.js?v=1"></script>
+<script src="month.js?v=2"></script>
+<script src="devices.js?v=1"></script>
 </body>
 </html>

@@ -142,7 +142,8 @@ async function poll(){
 }
 const send=run(async(path,method='PUT')=>{await api('/me/player/'+path,{method});setTimeout(poll,600)});
 $('pp').onclick=$('mini').onclick=()=>{
-  if(st?.item) send(st.is_playing?'pause':'play');
+  if(st?.is_playing) send('pause');
+  else if(st?.item) run(async()=>{const on=await pickDevice();if(on)await api('/me/player/play?device_id='+on.id,{method:'PUT'});setTimeout(poll,600)})();
   else if(shelf[target]) play(shelf[target]);
 };
 $('prev').onclick=()=>send('previous','POST');

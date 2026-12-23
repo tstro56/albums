@@ -332,7 +332,7 @@ const [qS,qB]=sheet('queue','Up next');
 const qi=mk('input',{placeholder:'Find a song to add'}),qf=mk('form',{id:'qf'},qi,mk('button',{textContent:'Search'})),qr=mk('div'),ql=mk('div');
 qi.setAttribute('aria-label','Find a song to add');qB.append(qf,qr,ql);
 const song=(t,extra)=>{const i=new Image();i.src=(t.album?.images||t.images||[]).at(-1)?.url||'';i.alt='';return mk('div',{className:'sg'},i,mk('div',{},mk('b',{textContent:t.name}),mk('small',{textContent:(t.artists||[]).map(x=>x.name).join(', ')||t.show?.name||''})),extra||'')};
-const enqueue=uri=>api('/me/player/queue?uri='+encodeURIComponent(uri)+($('dev').value?'&device_id='+$('dev').value:''),{method:'POST'});
+const enqueue=uri=>api('/me/player/queue?uri='+encodeURIComponent(uri),{method:'POST'});
 async function fillQueue(){
   try{
     const r=await api('/me/player/queue'),l=r?.queue||[];

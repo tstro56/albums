@@ -161,17 +161,16 @@ let S=get('radioNow',null),busy=false,away=0,now=null,run_=0;
 if(S&&Date.now()-S.at>432e5) S=null;
 const keyOf=(n,a)=>low(n)+'|'+low(a),save=()=>set('radioNow',S);
 const remember=s=>{past.push({u:s.uri,a:low(s.artist)});past=past.slice(-400);set('radioPast',past)};
-const dev=()=>$('dev').value;
 async function start(){
   if(busy) return;
   busy=true;const me=++run_;open(null);show('Tuning your station');
   try{
-    if(!dev()) throw Error('Open Spotify on a device, then tap Refresh devices in the ••• menu.');
     if(opt.voice)speak(any(['Finding you something new.','Okay. Let me dig through the crates.','New music, coming up.']));
+    const on=await pickDevice();if(!on){busy=false;show(S?.list&&now?now.text:null);return}
     const first=await find(5,true);
     if(!first.length) throw Error('Nothing new turned up. Move the dial toward Adventurous or switch to New to me.');
     S={at:Date.now(),list:first.map(s=>({...s,...talk(s)}))};
-    await api('/me/player/play?device_id='+dev(),{method:'PUT',body:JSON.stringify({uris:first.map(s=>s.uri)})});
+    await api('/me/player/play?device_id='+on.id,{method:'PUT',body:JSON.stringify({uris:first.map(s=>s.uri)})});
     first.forEach(remember);save();away=-3;now=null;show('Starting '+first[0].artist);setTimeout(()=>window.pollNow?.(),700);
     busy=false;
     await sleep(1500);if(me===run_)await more(10);
@@ -181,7 +180,7 @@ async function start(){
 async function more(n){
   if(busy||!S) return;
   busy=true;const mine=S;
-  try{await find(n,false,async s=>{if(S!==mine)return;remember(s);await api('/me/player/queue?uri='+encodeURIComponent(s.uri)+(dev()?'&device_id='+dev():''),{method:'POST'});S.list.push({...s,...talk(s)});save()})}catch{}
+  try{await find(n,false,async s=>{if(S!==mine)return;remember(s);await api('/me/player/queue?uri='+encodeURIComponent(s.uri),{method:'POST'});S.list.push({...s,...talk(s)});save()})}catch{}
   busy=false;
 }
 function stop(){S=null;now=null;run_++;set('radioNow',null);show(null);window.speechSynthesis?.cancel()}

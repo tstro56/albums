@@ -388,6 +388,12 @@ async function sync(){
   if($('app').hidden) return;
   try{await queue;await pull()}catch(e){if(/scope|permission|forbidden|403/i.test(e.message))needSignIn();else say('Sync failed: '+e.message)}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)sync()});
-setTimeout(()=>{if(!$('app').hidden){draw();sync()}},300);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(ready||!shelf.length))sync()});
+(function begin(){
+  if($('app').hidden){setTimeout(begin,300);return}
+  draw();
+  const fresh=!shelf.length,tip=$('empty').textContent;
+  if(fresh)$('empty').textContent='Getting your albums';
+  sync().finally(()=>{if(fresh)$('empty').textContent=tip});
+})();
 })();

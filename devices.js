@@ -22,6 +22,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vv?.scale
 /* ---------- where it plays ---------- */
 const ui=window.shelfUI,css=document.createElement('style');
 css.textContent=`#unzoom{position:fixed;left:0;top:0;z-index:30;background:#fff;color:#111;border:0;font-weight:600;padding:11px 18px;box-shadow:0 8px 26px #000a}
+[data-mood=airy] #guest footer button{color:#1c1a22!important}[data-mood=airy] #guest footer .main{color:#fff!important}
 .zoomed #stage{touch-action:pinch-zoom!important}
 #dv svg,.dvs svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sleek #bar #dv{width:auto;max-width:138px;min-width:44px;padding:0 10px;border-radius:99px;display:flex;align-items:center;gap:7px}

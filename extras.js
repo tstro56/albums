@@ -181,6 +181,16 @@ function sleeve(){
   paintBox();setTimeout(paintBox,900);
   return box;
 }
+async function findWords(t){
+  if(words[t.id]) return words[t.id];
+  const res=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({track_name:t.name,artist_name:t.artists[0].name}));
+  const all=await res.json(),near=x=>Math.abs(x.duration-t.duration_ms/1000)<4;
+  const hit=all.find(x=>x.syncedLyrics&&near(x))||all.find(x=>x.plainLyrics&&near(x))||all.find(x=>x.plainLyrics);
+  const timed=near(hit||{})&&hit.syncedLyrics?hit.syncedLyrics.split('\n').map(l=>l.match(/^\[(\d+):([\d.]+)\]\s*(.*)/)).filter(Boolean).map(m=>[m[1]*60000+m[2]*1000,m[3]||'♪']):null;
+  words[t.id]={timed,plain:hit?.plainLyrics||''};
+  return words[t.id];
+}
+window.songWords={find:findWords,at:()=>at(),stop:()=>{if(kara)stopSinging()}};
 async function sing(){
   const t=st?.item;
   if(!kara||!t) return;
@@ -194,13 +204,7 @@ async function sing(){
   };
   fill(el('p','Finding lyrics'));
   try{
-    if(!words[t.id]){
-      const res=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({track_name:t.name,artist_name:t.artists[0].name}));
-      const all=await res.json(),near=x=>Math.abs(x.duration-t.duration_ms/1000)<4;
-      const hit=all.find(x=>x.syncedLyrics&&near(x))||all.find(x=>x.plainLyrics&&near(x))||all.find(x=>x.plainLyrics);
-      const timed=near(hit||{})&&hit.syncedLyrics?hit.syncedLyrics.split('\n').map(l=>l.match(/^\[(\d+):([\d.]+)\]\s*(.*)/)).filter(Boolean).map(m=>[m[1]*60000+m[2]*1000,m[3]||'♪']):null;
-      words[t.id]={timed,plain:hit?.plainLyrics||''};
-    }
+    await findWords(t);
     if(box.dataset.key!==t.id) return;
     const w=words[t.id];line=-1;
     if(w.timed) fill(...w.timed.map(x=>{const p=el('p','');p.append(el('span',x[1]));return p}));

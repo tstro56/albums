@@ -56,6 +56,8 @@ css.textContent=`
 #guest .lyr{position:absolute;left:0;right:0;top:0;bottom:42%;overflow:auto;padding:14px 18px 30%;text-align:center;font:700 1.15rem/1.35 var(--face);background:linear-gradient(#17100df2 70%,#17100d00);display:none;touch-action:pan-y}
 #guest.singing .lyr{display:block}#guest.singing header{display:none}
 #app:has(#guest) #cap{visibility:hidden}
+#app:has(#guest) #recs{opacity:0}
+#guest{overflow:visible}#guest canvas,#guest .cover{border-radius:6px}#guest .cover{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}#guest.back .cover,#guest.singing .cover{display:none}#guest:not(.back) header{display:none}#guest footer{bottom:auto;top:calc(100% + 12px)}
 @media(max-height:620px){#cap{display:none}}
 `;
 document.head.append(css);
@@ -103,7 +105,7 @@ $('app').append(bar);
 const fold=v=>{bar.classList.toggle('min',v);$('app').classList.toggle('mini',v);set('barmin',v);setTimeout(kick,320)};
 $('fold').onclick=()=>fold(!bar.classList.contains('min'));
 fold(get('barmin',false));
-let st=null,stamp=0,busy=false,first=true,kara=false;
+let st=null,stamp=0,busy=false,kara=false;
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const at=()=>st?.item?Math.min(st.item.duration_ms,st.progress_ms+(st.is_playing?Date.now()-stamp:0)):0;
 function paint(){
@@ -134,7 +136,6 @@ async function poll(){
     st=await api('/me/player');stamp=(began+Date.now())/2;
     playing=st?.is_playing?st.item?.album?.id||'':'';
     mark();paint();watchGuest();
-    if(first&&playing&&here()>=0){jump();first=false}
     if(kara&&before!==st?.item?.id) sing();
   }catch(e){}
   busy=false;
@@ -228,11 +229,15 @@ new MutationObserver(m=>{if(kara&&m.some(x=>x.target.classList?.contains('flip')
 
 let guest=null,seen=null,raf2=0;
 function watchGuest(){
-  const off=!!st?.item&&here()<0;
-  $('add').hidden=!off;
-  if(!off){seen=null;hideGuest();return}
-  if(guest){guest.querySelector('b').textContent=st.item.name;guest.querySelector('header span').textContent=st.item.artists.map(x=>x.name).join(', ')}
-  if(st.item.album.id!==seen){seen=st.item.album.id;if(st.is_playing)showGuest()}
+  const t=st?.item,k=here();
+  $('add').hidden=!t||k>=0;
+  if(guest&&(k>=0||guest.dataset.album!==t?.album.id))hideGuest();
+  if(!t){seen=null;return}
+  if(guest){guest.querySelector('header b').textContent=t.name;guest.querySelector('header span').textContent=t.artists.map(x=>x.name).join(', ')}
+  if(t.id===seen||!st.is_playing||drag) return;
+  seen=t.id;
+  if(kara) return;
+  if(k>=0) go(k); else showGuest();
 }
 function hideGuest(){if(!guest)return;cancelAnimationFrame(raf2);guest.remove();guest=null}
 function addPlaying(){
@@ -243,13 +248,13 @@ function addPlaying(){
 }
 function showGuest(){
   if(guest||!st?.item) return;
-  guest=document.createElement('section');guest.id='guest';
-  guest.innerHTML='<canvas></canvas><header><b></b><span></span></header><div class="lyr"></div><footer><button class="main">Add to shelf</button><button>Not now</button></footer>';
+  guest=document.createElement('section');guest.id='guest';guest.dataset.album=st.item.album.id;
+  guest.innerHTML='<canvas></canvas><header><b></b><span></span></header><div class="lyr"></div><img class="cover" alt="Album cover" title="Flip over"><footer><button class="main">Add to shelf</button><button>Not now</button></footer>';
   guest.querySelector('b').textContent=st.item.name;
   guest.querySelector('header span').textContent=st.item.artists.map(x=>x.name).join(', ');
   const [yes,no]=guest.querySelectorAll('footer button');
   yes.onclick=addPlaying;no.onclick=()=>{stopSinging();hideGuest()};
-  $('app').append(guest);ride(guest.querySelector('canvas'));
+  const g=guest,c=g.querySelector('.cover');c.src=st.item.album.images[0]?.url||'';c.onclick=()=>g.classList.add('back');g.querySelector('canvas').onclick=()=>g.classList.remove('back');$('app').append(guest);ride(guest.querySelector('canvas'));
 }
 function guestLyrics(){
   showGuest();

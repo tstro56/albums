@@ -213,7 +213,7 @@ function paintSky(now){
   const bind=(slot,name,size)=>{const x=tex[name];gl.activeTexture(slot);if(x?.t)gl.bindTexture(gl.TEXTURE_2D,x.t);gl.uniform2f(size,...(x?.s||[1,1]))};
   bind(gl.TEXTURE0,from,U1.IA);bind(gl.TEXTURE1,scene,U1.IB);
   const r=stage.getBoundingClientRect();
-  gl.uniform2f(U1.R,w,hh);gl.uniform2f(U1.F,.5+shift.x/innerWidth,1-(r.top+r.height/2+shift.y)/innerHeight);
+  gl.uniform2f(U1.R,w,hh);gl.uniform2f(U1.F,r.width?(r.left+r.width/2+shift.x)/innerWidth:.5,1-(r.top+r.height/2+shift.y)/innerHeight);
   gl.uniform1f(U1.T,t0+20);gl.uniform1f(U1.M,mix);gl.uniform1f(U1.KA,KIND[from]);gl.uniform1f(U1.KB,KIND[scene]);
   gl.uniform1f(U1.G,grade[0]);gl.uniform1f(U1.X,grade[1]);gl.uniform1f(U1.P,pulse);gl.uniform1f(U1.L,mood==='airy'?1:0);
   cur.forEach((c,i)=>gl.uniform3f(U1['C'+i],...c));gl.drawArrays(gl.TRIANGLES,0,3);
@@ -253,7 +253,7 @@ const lab=mk('div',{className:'lab'}),vin=mk('div',{className:'vin'},lab),arm=mk
 stage.append(deck);
 const shift={x:0,y:0};
 function layout(){
-  const S=stage.querySelector('.rec')?.offsetWidth||320,wide=innerWidth>innerHeight*1.05,table=ledge==='table';
+  const S=stage.querySelector('.rec')?.offsetWidth||320,wide=innerWidth>innerHeight*1.05&&innerHeight>500,table=ledge==='table';
   body.classList.toggle('tall',!wide);
   shift.x=table&&wide?-innerWidth*.17:0;shift.y=table&&!wide?-S*.3:0;
   body.style.setProperty('--sx',shift.x+'px');body.style.setProperty('--sy',shift.y+'px');kick();

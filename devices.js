@@ -31,7 +31,34 @@ css.textContent=`#unzoom{position:fixed;left:0;top:0;z-index:30;background:#fff;
 @media(max-width:700px){#dv span{display:none}.sleek #bar #dv{width:40px;min-width:0;padding:0;justify-content:center}}
 .dvs{display:grid;gap:8px;margin-top:14px}.dvs button{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:center;text-align:left;padding:13px 14px;border-radius:16px;border:2px solid #0000;background:#7f7f7f1f;min-height:56px}
 .dvs b,.dvs small{display:block;line-height:1.25}.dvs small{opacity:.75}.dvs [aria-pressed=true]{border-color:var(--acc)}
-#where p{line-height:1.45}#where .go{display:block;text-align:center;text-decoration:none;padding:14px;border-radius:99px;background:var(--acc);color:var(--on);font-weight:600;margin:16px 0 8px}`;
+#where p{line-height:1.45}#where .go{display:block;text-align:center;text-decoration:none;padding:14px;border-radius:99px;background:var(--acc);color:var(--on);font-weight:600;margin:16px 0 8px}
+/* a phone held sideways: album on the left, player on the right */
+@media(orientation:landscape) and (max-height:500px){
+body.sleek{--S:min(55vh,35vw);--edge:max(12px,env(safe-area-inset-right));--mid:51vw}
+body.sleek[data-ledge=table]{--S:min(41vh,28vw)}
+.sleek:not(.listen) #stage{left:0!important;right:auto!important;width:var(--mid);bottom:62px!important}
+.sleek:not(.listen) #recs{inset:-140px 0;-webkit-mask:linear-gradient(90deg,#000 84%,#0000 99%);mask:linear-gradient(90deg,#000 84%,#0000 99%)}
+.sleek:not(.listen) #plank{left:0;right:0;-webkit-mask:linear-gradient(90deg,#000 76%,#0000 99%);mask:linear-gradient(90deg,#000 76%,#0000 99%)}
+.sleek[data-ledge=wood] #plank{height:20px}
+.sleek:not(.listen) #cap{display:block!important;left:calc(var(--mid) + 10px);right:auto;width:calc(100vw - var(--mid) - 10px - var(--edge));top:70px}
+.sleek #title,.sleek #by{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}.sleek #title{font-size:1.5rem;line-height:1.12}.sleek #by{margin-top:2px;font-size:.95rem}
+.sleek .top,.sleek #more{margin-right:calc(var(--edge) - 12px)}
+.sleek #bar,.sleek #bar.min{left:calc(var(--mid) + 6px);right:var(--edge);width:auto;transform:none;bottom:max(12px,env(safe-area-inset-bottom));padding-left:14px;padding-right:14px}
+.sleek #bar.min{padding:6px 10px 6px 6px}
+.sleek #bar button{width:38px;height:38px}.sleek #bar #pp{width:52px;height:52px}.sleek #bar #art{width:48px;height:48px}.sleek #bar.min #art{width:42px;height:42px}
+.sleek #ctl{gap:3px}.sleek #ctl>span{width:78px;gap:0}.sleek #vol{width:36px;margin-left:4px}.sleek #bar .r:first-of-type{gap:6px}.sleek #bar .r:not(#ctl)>button{width:34px}
+#dv span{display:none}.sleek #bar #dv{width:38px;min-width:0;padding:0;justify-content:center}
+.sleek:not(.listen) #guest{left:calc(var(--mid)/2)!important;top:calc(50% - 31px)!important}
+.sleek #guest footer{top:calc(100% + 28px);left:-60px;right:-60px;gap:6px}.sleek #guest footer button{padding:8px 12px;font-size:.88rem}
+.sleek .sheet{left:auto;right:var(--edge);top:10px;bottom:10px;height:auto;width:min(350px,48vw);translate:calc(100% + 80px) 0}.sleek .sheet.open{translate:0 0}
+.sleek header{max-height:calc(100vh - 80px);overflow:auto;right:var(--edge)}
+#dj p{-webkit-line-clamp:1}
+.sleek:has(.flip.on) #recs{-webkit-mask:none!important;mask:none!important}.sleek .rec:not(.front-most){transition:opacity .3s}.sleek:has(.flip.on) .rec:not(.front-most){opacity:0!important}
+.sleek .flip.on .back.face{left:-16%;right:-16%;top:-11%;bottom:-13%;padding:9px 13px 0}
+.sleek .back:not(.lyr) h2{font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sleek .back>p:not(.txt){margin:2px 0 6px;padding-bottom:5px;font-size:.62rem}
+.sleek .back .acts{margin-bottom:2px}.sleek .back .acts button,.sleek .back .foot button{padding:4px 9px;font-size:.74rem;white-space:nowrap}.sleek .back .foot{padding:5px 0}.sleek .back .foot small{display:none}
+.sleek .back .side{margin:4px 0 0;font-size:.85rem}.sleek .back .t{padding:3px 0;font-size:.84rem}.sleek .tr .q{height:26px}
+}`;
 document.head.append(css);
 if(!ui) return;
 const {mk,icon,sheet,open}=ui,HERE={Smartphone:'phone',Tablet:'tablet',Computer:'computer'}[KIND];

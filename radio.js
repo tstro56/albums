@@ -116,7 +116,7 @@ async function song(c,fresh){
   const ok=l.filter(t=>low(t.artists[0].name)===low(c.n)&&(!c.sid||t.artists[0].id===c.sid)&&!JUNK.test(t.name)&&t.duration_ms>85e3&&t.duration_ms<54e4&&!was.has(t.uri)&&(!fresh||Date.now()-new Date(t.album.release_date)<366*864e5));
   if(!ok.length) return null;
   const t=ok[Math.floor(Math.pow(Math.random(),1.6)*Math.min(ok.length,6))];
-  return{uri:t.uri,id:t.id,name:t.name,artist:c.n,album:t.album.name,date:t.album.release_date,albumId:t.album.id,m:c.m,by:c.by.slice(0,2),hand:!!c.hand,fresh};
+  return{uri:t.uri,id:t.id,name:t.name,artist:c.n,album:t.album.name,date:t.album.release_date,albumId:t.album.id,img:t.album.images?.[0]?.url||'',m:c.m,by:c.by.slice(0,2),hand:!!c.hand,fresh};
 }
 async function find(count,quick,each){
   const t=await gather(quick),list=line(t),got=[];
@@ -200,7 +200,7 @@ function show(t){
 }
 function paintMute(){mute.innerHTML=icon(opt.voice?TALK:HUSH);mute.title=opt.voice?'Mute the DJ voice':'Turn on the DJ voice';mute.setAttribute('aria-label',mute.title);voiceBox&&(voiceBox.checked=opt.voice)}
 mute.onclick=()=>{opt.voice=!opt.voice;keep();paintMute();if(!opt.voice)window.speechSynthesis?.cancel()};
-function like(s){fb.up[low(s.artist)]={n:s.artist,m:s.m};s.by.forEach(b=>fb.seed[b]=Math.min(2.5,(fb.seed[b]||1)*1.15));keepFb();yes.setAttribute('aria-pressed',true)}
+function like(s){fb.up[low(s.artist)]={n:s.artist,m:s.m,at:Date.now(),song:s.name,img:s.img};s.by.forEach(b=>fb.seed[b]=Math.min(2.5,(fb.seed[b]||1)*1.15));keepFb();yes.setAttribute('aria-pressed',true)}
 yes.onclick=()=>{if(!now)return;if(fb.up[low(now.artist)]){delete fb.up[low(now.artist)];keepFb();yes.setAttribute('aria-pressed',false);return}like(now);say('More like '+now.artist);setTimeout(()=>say(''),2200)};
 no.onclick=run(async()=>{if(!now)return;const s=now;delete fb.up[low(s.artist)];fb.down[low(s.artist)]=s.artist;s.by.forEach(b=>fb.seed[b]=Math.max(.4,(fb.seed[b]||1)*.88));keepFb();names();
   await api('/me/player/next',{method:'POST'});say(s.artist+' will not come up again');setTimeout(()=>say(''),2600);setTimeout(()=>window.pollNow?.(),700)});

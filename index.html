@@ -45,7 +45,9 @@ select option{background:#211713}button{cursor:pointer}.main{background:var(--ac
 .disc i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#111 0 1.5%,rgb(var(--tint)) 2% 17%,#0000 17.5%),conic-gradient(#0000,#fff2 40deg,#0000 80deg,#0000 180deg,#fff2 220deg,#0000 260deg),repeating-radial-gradient(circle,#0c0c0c 0 2px,#232323 3px 4px);box-shadow:0 8px 20px #000a}
 .rec.front-most .disc{opacity:1;transform:translateZ(-3px) translateX(16%)}
 .rec.playing.front-most .disc{transform:translateZ(-3px) translateX(46%)}
-.rec:has(.flip.on) .disc{opacity:0}
+.rec:has(.flip.on) .disc{opacity:0;transition:none}
+.rec .disc{transition:transform .8s cubic-bezier(.2,.9,.3,1),opacity .3s .6s}
+.rec:has(.flip.on) .disc{transition:none}
 .playing .disc i{animation:spin 1.8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #cap{position:absolute;left:0;right:0;top:calc(50% + var(--S)*.5 + 52px);text-align:center;padding:0 90px;pointer-events:none;text-shadow:0 2px 8px #000}
@@ -219,7 +221,7 @@ function tint(a,back){
     const p=x.getImageData(0,0,24,24).data,bins={};let r=0,g=0,b=0,w=0;
     for(let k=0;k<p.length;k+=4){
       const v=Math.max(p[k],p[k+1],p[k+2])-Math.min(p[k],p[k+1],p[k+2])+8;r+=p[k]*v;g+=p[k+1]*v;b+=p[k+2]*v;w+=v;
-      const q=bins[(p[k]>>5)+'.'+(p[k+1]>>5)+'.'+(p[k+2]>>5)]||=[0,0,0,0];q[0]+=p[k];q[1]+=p[k+1];q[2]+=p[k+2];q[3]++;
+      const m=(Math.min(p[k],p[k+1],p[k+2])>190?.3:1)*(1+v/48),q=bins[(p[k]>>6)+'.'+(p[k+1]>>6)+'.'+(p[k+2]>>6)]||=[0,0,0,0];q[0]+=p[k]*m;q[1]+=p[k+1]*m;q[2]+=p[k+2]*m;q[3]+=m;
     }
     const top=Object.values(bins).sort((m,n)=>n[3]-m[3])[0],main=top.slice(0,3).map(n=>Math.round(n/top[3]));
     const lin=main.map(n=>(n/=255)<=.04?n/12.9:((n+.055)/1.055)**2.4),light=.2126*lin[0]+.7152*lin[1]+.0722*lin[2]>.18;

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My albums</title>
+<style>
+:root{color-scheme:dark;--ink:#f8efe2;--acc:#f0b35a;--panel:#1d1512d9;--S:min(70vw,42vh,440px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{color:var(--ink);background:#2a1c18;font:15px/1.4 "Avenir Next",system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid #ffffff38;border-radius:8px;padding:8px 12px;max-width:100%}
+button{cursor:pointer}.main{background:var(--acc);color:#231507}
+[hidden]{display:none!important}
+#setup{margin:auto;padding:24px;max-width:520px;word-break:break-word}
+#app{height:100%;display:grid;grid-template:auto 1fr 30vh/100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+@media(min-width:900px){#app{grid-template:auto 1fr/1fr 340px}header{grid-column:1/3}:root{--S:min(44vw,56vh,500px)}}
+header{display:flex;gap:6px;flex-wrap:wrap;padding:8px;z-index:2;align-items:center}
+#stage{position:relative;perspective:1100px;touch-action:none;user-select:none;overflow:hidden;cursor:grab}
+.rec{position:absolute;left:50%;top:50%;width:var(--S);height:var(--S);margin:calc(var(--S)/-2);box-shadow:0 14px 30px #000a;background:#111;will-change:transform}
+.rec img{width:100%;height:100%;display:block;pointer-events:none}
+#plank{position:absolute;left:0;right:0;top:calc(50% + var(--S)*.5);height:22px;background:linear-gradient(#9a6b45,#4d301e);box-shadow:0 14px 24px #0008}
+#empty{position:absolute;inset:30% 24px;text-align:center}
+aside{background:var(--panel);overflow:auto;padding:12px 16px;z-index:2}
+aside h2{margin:0;font-size:1.2rem}
+#tracks button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #ffffff1f;border-radius:0}
+dialog{width:min(640px,94vw);max-height:85vh;background:#241a16;color:var(--ink);border:1px solid #fff3;border-radius:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.row input{flex:1}
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.al button{all:unset;cursor:pointer;display:block}.al img{width:100%}.al b,.al small{display:block}
+#bg,#bg i{position:fixed;display:block;pointer-events:none}#bg{inset:0;z-index:-1;background:linear-gradient(#5b332b 70%,#2b1a14 70%)}
+#bg .a{left:5%;top:16%;width:150px;height:190px;border:10px solid #3a241a;background:linear-gradient(#17264a,#3c4f7c)}
+#bg .b{right:6%;bottom:30%;width:150px;height:110px;background:#160c09;border:14px solid #8b5a44}
+#bg .c{right:calc(6% + 45px);bottom:calc(30% + 14px);width:60px;height:70px;border-radius:50% 50% 30% 30%;background:radial-gradient(#ffe08a,#e8631c 60%,#0000 72%);animation:flick .7s infinite alternate}
+.cafe#bg{background:linear-gradient(#315049 68%,#5a3a25 68%)}
+.cafe .a{background:linear-gradient(#e9b878,#a96b45)}
+.cafe .b{width:70px;height:60px;border:0;bottom:32%;border-radius:4px 4px 30px 30px;background:#eee3d2}
+.cafe .c{right:calc(6% + 24px);bottom:calc(32% + 66px);width:20px;height:60px;background:#fff6;filter:blur(7px);animation:steam 3s infinite}
+.rain#bg{background:linear-gradient(#0e1830,#263553)}
+.rain .a,.rain .b{inset:0;width:auto;height:auto;border:0;background:repeating-linear-gradient(100deg,#0000 0 46px,#bcd6ff30 46px 47px,#0000 47px 90px);animation:fall 1s linear infinite}
+.rain .b{animation-duration:1.7s;opacity:.5}.rain .c{display:none}
+@keyframes flick{to{transform:scale(.85,1.15);opacity:.8}}
+@keyframes steam{from{transform:translateY(10px);opacity:0}50%{opacity:1}to{transform:translate(8px,-40px);opacity:0}}
+@keyframes fall{from{background-position:0 0}to{background-position:-70px 400px}}
+@media(prefers-reduced-motion:reduce){#bg i{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="bg"><i class="a"></i><i class="b"></i><i class="c"></i></div>
+<section id="setup">
+  <h1>My albums</h1>
+  <p>Paste your Spotify Client ID, then sign in. Use this exact Redirect URI in the Spotify dashboard:<br><b id="uri"></b></p>
+  <div class="row"><input id="cid" placeholder="Client ID"><button class="main" id="login">Sign in with Spotify</button></div>
+</section>
+<main id="app" hidden>
+  <header><button class="main" id="open">Search and add</button><select id="scene" aria-label="Background"><option value="">Living room</option><option value="cafe">Coffee shop</option><option value="rain">Rainy night</option></select><select id="dev" aria-label="Play on"></select><button id="ref">Refresh devices</button><a href="spotify:" style="color:var(--acc)">Open Spotify</a><span id="msg" role="status"></span></header>
+  <div id="stage" tabindex="0" aria-label="Album shelf"><div id="plank"></div><div id="recs"></div><p id="empty">Your shelf is empty. Tap “Search and add” to fill it.</p></div>
+  <aside><h2 id="title"></h2><p id="by"></p><div class="row" id="acts"><button class="main" id="playb">Play album</button><button id="rm">Remove</button></div><div id="tracks"></div></aside>
+  <dialog id="dlg"><div class="row"><input id="q" placeholder="Album name or Spotify link"><button id="find">Search</button><button id="close">Close</button></div><div class="row"><button id="top">Add my top albums</button><button id="copy">Copy my list</button><button id="paste">Load a copied list</button></div><div id="results"></div></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id), redirect=location.origin+location.pathname;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let shelf=get('shelf',[]);
+$('uri').textContent=redirect; $('cid').value=get('cid','');
+const say=t=>$('msg').textContent=t;
+
+async function token(body){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:get('cid',''),...body})});
+  const j=await r.json();
+  if(!r.ok){localStorage.removeItem('tok2');throw Error('Sign-in failed. Reload and sign in again.')}
+  set('tok2',{a:j.access_token,r:j.refresh_token||body.refresh_token,x:Date.now()+(j.expires_in-60)*1000});
+}
+$('login').onclick=async()=>{
+  set('cid',$('cid').value.trim());
+  const v=[...crypto.getRandomValues(new Uint8Array(48))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  set('ver',v);
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+  const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:get('cid',''),response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:c,scope:'user-read-playback-state user-modify-playback-state user-top-read'});
+};
+async function api(path,opt={}){
+  if(Date.now()>get('tok2').x) await token({grant_type:'refresh_token',refresh_token:get('tok2').r});
+  const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+get('tok2').a}});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error?.message||'Spotify error '+r.status)}
+  const t=await r.text(); try{return JSON.parse(t)}catch{return null}
+}
+const run=f=>async(...a)=>{try{say('');await f(...a)}catch(e){say(e.message)}};
+
+const devices=run(async()=>{
+  const d=(await api('/me/player/devices')).devices;
+  $('dev').replaceChildren(...d.map(x=>new Option(x.name,x.id,false,x.id===get('dev',''))));
+  if(!d.length) say('No devices found. Open Spotify, play a second of anything, then tap Refresh.');
+});
+const play=run(async(a,i)=>{
+  if(!$('dev').value) throw Error('Open Spotify on a device, then tap Refresh.');
+  await api('/me/player/play?device_id='+$('dev').value,{method:'PUT',body:JSON.stringify({context_uri:'spotify:album:'+a.id,...(i!=null&&{offset:{position:i}})})});
+  say('Playing '+a.name);
+});
+function tile(a,tap,remove){
+  const d=document.createElement('div'),b=document.createElement('button'),i=new Image(),n=document.createElement('b'),s=document.createElement('small');
+  d.className='al'; i.src=a.img; i.alt=''; n.textContent=a.name; s.textContent=a.by; b.append(i,n,s); b.onclick=()=>tap(a); d.append(b);
+  if(remove){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=remove;d.append(x)}
+  return d;
+}
+const slim=a=>({id:a.id,name:a.name,by:a.artists.map(x=>x.name).join(', '),img:a.images[0]?.url||''});
+function add(a){if(!shelf.some(s=>s.id===a.id)){shelf.push(a);set('shelf',shelf);draw()}say('Added '+a.name)}
+$('top').onclick=run(async()=>{
+  say('Looking through your top tracks');
+  const found={};
+  for(let offset=0;offset<200;offset+=50){
+    const items=(await api('/me/top/tracks?time_range=long_term&limit=50&offset='+offset))?.items||[];
+    items.forEach((t,i)=>{
+      if(t.album.album_type==='single') return;
+      const f=found[t.album.id]||={album:t.album,n:0,score:0};
+      f.n++; f.score+=200-offset-i;
+    });
+    if(items.length<50) break;
+  }
+  const best=Object.values(found).filter(f=>f.n>1).sort((a,b)=>b.score-a.score).slice(0,20);
+  best.forEach(f=>add(slim(f.album)));
+  say(best.length?'Added your top '+best.length+' albums':'Not enough listening history to pick albums yet');
+});
+$('find').onclick=run(async()=>{
+  const q=$('q').value.trim(); if(!q) return;
+  const link=q.match(/album[/:]([A-Za-z0-9]{22})/);
+  const list=link?[await api('/albums/'+link[1])]:(await api('/search?type=album&limit=10&q='+encodeURIComponent(q))).albums.items;
+  $('results').replaceChildren(...list.map(a=>tile(slim(a),add)));
+});
+$('q').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+$('copy').onclick=run(async()=>{await navigator.clipboard.writeText(JSON.stringify(shelf));say('List copied')});
+$('paste').onclick=run(async()=>{
+  const t=prompt('Paste your copied list'); if(!t) return;
+  const l=JSON.parse(t); l.forEach(add); say('List loaded');
+});
+const stage=$('stage'),cache={};
+let pos=0,target=0,vel=0,last=0,shown='',drag=null,ac,wheel=0;
+function draw(){
+  $('recs').replaceChildren(...shelf.map(a=>{const d=document.createElement('div'),i=new Image();d.className='rec';i.src=a.img;i.alt=a.name;d.append(i);return d}));
+  $('empty').hidden=shelf.length>0; $('plank').hidden=!shelf.length;
+  target=Math.max(0,Math.min(target,shelf.length-1)); shown=''; kick();
+}
+function render(){
+  const S=parseFloat(getComputedStyle(stage.querySelector('.rec')||stage).width);
+  [...$('recs').children].forEach((el,i)=>{
+    const d=i-pos,a=Math.min(Math.abs(d),1),g=Math.sign(d),x=g*(a*S*.66+Math.max(0,Math.abs(d)-1)*S*.17);
+    el.style.transform=`translate3d(${x}px,${-(1-a)*S*.07+a*S*.09}px,${(1-a)*70-a*90}px) rotateY(${-g*a*74}deg) scale(${1-a*.18})`;
+    el.style.zIndex=1000-Math.round(Math.abs(d)*10);
+    el.style.filter=`brightness(${1-a*.4})`;
+    el.hidden=Math.abs(d)>8;
+  });
+}
+function tick(){
+  if(navigator.vibrate) navigator.vibrate(8);
+  if(!ac) return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type='triangle';o.frequency.value=170;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06);
+}
+let raf=0;
+function frame(){
+  raf=0;
+  if(!drag){vel=(vel+(target-pos)*.11)*.68;pos+=vel}
+  render();
+  const n=Math.max(0,Math.min(shelf.length-1,Math.round(pos)));
+  if(n!==last){last=n;tick()}
+  if(drag||Math.abs(vel)>.001||Math.abs(target-pos)>.001) kick();
+  else {pos=target;render();info()}
+}
+function kick(){if(!raf)raf=requestAnimationFrame(frame)}
+const go=n=>{target=Math.max(0,Math.min(shelf.length-1,n));kick()};
+const info=run(async()=>{
+  const a=shelf[target];
+  if(shown===(a?.id||'none')) return;
+  shown=a?.id||'none';
+  $('title').textContent=a?.name||''; $('by').textContent=a?.by||''; $('acts').hidden=!a; $('tracks').replaceChildren();
+  if(!a) return;
+  const list=cache[a.id]||=(await api('/albums/'+a.id)).tracks.items;
+  if(shown!==a.id) return;
+  $('tracks').replaceChildren(...list.map((t,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+t.name;b.onclick=()=>play(a,i);return b}));
+});
+const unit=()=>(stage.querySelector('.rec')?.offsetWidth||300)*.45;
+stage.onpointerdown=e=>{
+  ac||=new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  stage.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,p:pos,lx:e.clientX,t:e.timeStamp,v:0,moved:0,el:e.target.closest('.rec')};kick();
+};
+stage.onpointermove=e=>{
+  if(!drag) return;
+  drag.v=(e.clientX-drag.lx)/Math.max(1,e.timeStamp-drag.t);drag.lx=e.clientX;drag.t=e.timeStamp;
+  drag.moved=Math.max(drag.moved,Math.abs(e.clientX-drag.x));
+  pos=Math.max(-.3,Math.min(shelf.length-.7,drag.p-(e.clientX-drag.x)/unit()));
+};
+stage.onpointerup=stage.onpointercancel=e=>{
+  const d=drag;drag=null;if(!d) return;
+  if(d.moved<6&&d.el&&e.type==='pointerup'){const i=[...$('recs').children].indexOf(d.el);i===target?play(shelf[i]):go(i)}
+  else go(Math.round(pos-(e.timeStamp-d.t<80?d.v*120/unit():0)));
+};
+stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  wheel+=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  if(Math.abs(wheel)>=50){go(target+Math.sign(wheel));wheel=0}
+},{passive:false});
+stage.onkeydown=e=>{if(e.key==='ArrowRight')go(target+1);if(e.key==='ArrowLeft')go(target-1);if(e.key==='Enter'&&shelf[target])play(shelf[target])};
+$('playb').onclick=()=>play(shelf[target]);
+$('rm').onclick=()=>{shelf.splice(target,1);set('shelf',shelf);draw()};
+$('results').onclick=e=>{const c=e.target.closest('.al');if(c)c.style.opacity=.4};
+$('open').onclick=()=>$('dlg').showModal();
+$('close').onclick=()=>$('dlg').close();
+$('scene').value=$('bg').className=get('scene','');
+$('scene').onchange=e=>{$('bg').className=e.target.value;set('scene',e.target.value)};
+addEventListener('resize',kick);
+$('dev').onchange=()=>set('dev',$('dev').value);
+$('ref').onclick=devices;
+
+(async()=>{
+  const code=new URLSearchParams(location.search).get('code');
+  try{
+    if(code){history.replaceState(0,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:get('ver','')})}
+    if(get('tok2',null)){$('setup').hidden=true;$('app').hidden=false;draw();devices()}
+  }catch(e){alert(e.message)}
+})();
+</script>
+</body>
+</html>

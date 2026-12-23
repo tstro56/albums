@@ -430,7 +430,7 @@ document.addEventListener('visibilitychange',()=>{active=Date.now();wake()});
 let was='',wasSong='';
 setInterval(()=>{
   if($('app').hidden) return;
-  const g=document.querySelector('#guest'),a=shelf[Math.max(0,Math.min(shelf.length-1,Math.round(pos)))],img=g?g.querySelector('.cover').getAttribute('src'):a?.img;
+  const g=document.querySelector('#guest'),a=shelf[Math.max(0,Math.min(shelf.length-1,Math.round(pos)))],img=window.skyCover||(g?g.querySelector('.cover').getAttribute('src'):a?.img);
   if(img&&img!==palKey){palKey=img;sample(img).then(p=>{if(p&&palKey===img){pal=p;recolor()}})}
   const t=$('now').children[0].textContent,b=$('now').children[1].textContent;
   if(g){$('title').textContent=t;$('by').textContent=b}
@@ -444,6 +444,6 @@ setInterval(()=>{
   if(auto.checked&&playing&&Date.now()-active>60000&&!document.querySelector('dialog[open],.sheet.open,.flip.on')&&!body.classList.contains('listen'))listen(true,false);
 },300);
 if(PHOTOS[scene]){const want=scene;scene=from='color';load(want).then(()=>{scene=want;mix=0}).catch(()=>{})}
-window.shelfUI={mk,icon,sheet,open,lookB,sample,toHsl,hsl,rgb,lum};
+window.shelfUI={mk,icon,sheet,open,lookB,sample,toHsl,hsl,rgb,lum,silk:on=>{const v=on?'color':get('bg2','color');if(v!==scene&&v in KIND){from=scene;scene=v;mix=0}}};
 draw();
 })();

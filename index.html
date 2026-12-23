@@ -116,7 +116,7 @@ $('login').onclick=async()=>{
   set('ver',v);
   const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
   const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
-  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:get('cid',''),response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:c,scope:'user-read-playback-state user-modify-playback-state user-top-read'});
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:get('cid',''),response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:c,scope:'user-read-playback-state user-modify-playback-state user-top-read playlist-read-private playlist-modify-private'});
 };
 async function api(path,opt={}){
   if(Date.now()>get('tok2').x) await token({grant_type:'refresh_token',refresh_token:get('tok2').r});
@@ -334,5 +334,6 @@ requestAnimationFrame(fx);
   }catch(e){alert(e.message)}
 })();
 </script>
+<script src="extras.js?v=1"></script>
 </body>
 </html>

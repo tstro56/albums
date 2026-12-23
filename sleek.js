@@ -198,7 +198,7 @@ const GRADE={album:[.38,.72],amber:[.34,.74],neon:[.68,.5],airy:[.22,1.12]};
 let grade=GRADE.album.slice(),t0=0,lastF=0,slow=0,count=0,q=get('quality',0)||.7;
 function paintSky(now){
   requestAnimationFrame(paintSky);
-  if(!U1||!goal||document.hidden||$('app').hidden||now-lastF<31) return;
+  if(!U1||!goal||document.hidden||now-lastF<31) return;
   const gap=now-lastF;lastF=now;
   if(gap<400&&!get('quality',0)&&mix>=1){slow+=gap;if(++count===40){if(slow/40>52&&q>.36)q*=.78;slow=count=0}}
   const w=Math.round(innerWidth*q),hh=Math.round(innerHeight*q);
@@ -438,12 +438,12 @@ setInterval(()=>{
   was=g?'g':'';
   amb.children[0].textContent=t;amb.children[1].textContent=b;
   deck.classList.toggle('on',!!playing);
-  const s=$('seek');deck.style.setProperty('--arm',playing?23+22*Math.min(1,s.value/(+s.max||1))+'deg':'0deg');
-  if(t!==wasSong){wasSong=t;vin.classList.add('off');setTimeout(()=>{lab.textContent=t.slice(0,18);vin.classList.remove('off')},500);if(qS.classList.contains('open'))setTimeout(fillQueue,500)}
+  const s=$('seek');deck.style.setProperty('--arm',playing?23+22*Math.min(1,window.sideAt?.(+s.value)??s.value/(+s.max||1))+'deg':'0deg');
+  if(t!==wasSong){wasSong=t;const how=window.sideTurn?.()||'swap',name=()=>lab.textContent=t.slice(0,18);if(how==='swap'){vin.classList.add('off');setTimeout(()=>{name();vin.classList.remove('off')},500)}else setTimeout(name,how==='turn'?600:0);if(qS.classList.contains('open'))setTimeout(fillQueue,500)}
   wake();
   if(auto.checked&&playing&&Date.now()-active>60000&&!document.querySelector('dialog[open],.sheet.open,.flip.on')&&!body.classList.contains('listen'))listen(true,false);
 },300);
 if(PHOTOS[scene]){const want=scene;scene=from='color';load(want).then(()=>{scene=want;mix=0}).catch(()=>{})}
-window.shelfUI={mk,icon,sheet,open};
+window.shelfUI={mk,icon,sheet,open,lookB,sample,toHsl,hsl,rgb,lum};
 draw();
 })();

@@ -26,7 +26,7 @@ body:has(#bar.air:not(.min)):not(.listen) #stage{bottom:204px}body:has(#bar.air:
 
 /* ---------- settings and memory ---------- */
 const opt={kind:'new',dial:3,voice:true,...get('radioOpt',{})},keep=()=>set('radioOpt',opt);
-const fb={up:{},down:{},seed:{},...get('radioFb',{})},keepFb=()=>set('radioFb',fb);
+const fb={up:{},down:{},seed:{},ref:{},...get('radioFb',{})},keepFb=()=>set('radioFb',fb);
 const low=s=>s.toLowerCase().trim(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let past=get('radioPast',[]);
 const HAND='Ratboys,Fust,Greg Freeman,Hotline TNT,Blondshell,Horsegirl,Merce Lemon,Florry,Wishy,Friko,Hovvdy,Bnny,Horse Jumper of Love,Rosali,Cryogeyser,Ducks Ltd.,villagerrr,Truth Club,Sun June,Lomelda,Hand Habits,Tomberlin,Skullcrusher,Hana Vu,Dehd,Pom Pom Squad,Ovlov,Shady Bug,Remember Sports,Sidney Gish,Why Bonnie,Katy Kirby,Tenci,Dazy,This Is Lorelei,MJ Lenderman,Nourished by Time,Ethel Cain,Big Thief,Hurray for the Riff Raff,Jess Williamson,Wild Pink,Cherry Glazerr,Sweeping Promises,Lambrini Girls,Nilüfer Yanya,Black Belt Eagle Scout'.split(',');
@@ -90,7 +90,9 @@ async function sizes(){
   Object.values(pools).forEach(p=>Object.values(p.c).forEach(c=>{if(c.u==null&&u.has(c.m))c.u=u.get(c.m)}));
 }
 async function gather(quick){
-  const t=await taste(),liked=Object.values(fb.up).filter(x=>x.m).map(x=>({n:x.n,m:x.m,w:3}));
+  const t=await taste(),lone=Object.values(fb.up).filter(x=>!x.m&&x.sid&&!x.tried);
+  if(lone.length)try{const s=new Map((await wiki('SELECT ?s ?m WHERE{VALUES ?s{'+quote(lone.map(x=>x.sid))+'} ?a wdt:P1902 ?s; wdt:P434 ?m}')).map(x=>[x.s.value,x.m.value]));lone.forEach(x=>{x.tried=1;const m=s.get(x.sid);if(m)x.m=m});keepFb()}catch{}
+  const liked=Object.values(fb.up).filter(x=>x.m).map(x=>({n:x.n,m:x.m,w:3}));
   const seeds=[...liked.slice(-6),...t.seeds.filter(s=>s.m)].slice(0,quick?10:20);
   for(const m of MODES[opt.dial]) await dig(m,seeds);
   await sizes();set('radioPools',pools);
@@ -199,9 +201,9 @@ function show(t){
 }
 function paintMute(){mute.innerHTML=icon(opt.voice?TALK:HUSH);mute.title=opt.voice?'Mute the DJ voice':'Turn on the DJ voice';mute.setAttribute('aria-label',mute.title);voiceBox&&(voiceBox.checked=opt.voice)}
 mute.onclick=()=>{opt.voice=!opt.voice;keep();paintMute();if(!opt.voice)window.speechSynthesis?.cancel()};
-function like(s){fb.up[low(s.artist)]={n:s.artist,m:s.m,at:Date.now(),song:s.name,img:s.img};s.by.forEach(b=>fb.seed[b]=Math.min(2.5,(fb.seed[b]||1)*1.15));keepFb();yes.setAttribute('aria-pressed',true)}
+function like(s){fb.up[low(s.artist)]={n:s.artist,m:s.m,at:Date.now(),song:s.name,img:s.img};fb.ref[low(s.artist)]=s.uri;s.by.forEach(b=>fb.seed[b]=Math.min(2.5,(fb.seed[b]||1)*1.15));keepFb();yes.setAttribute('aria-pressed',true)}
 yes.onclick=()=>{if(!now)return;if(fb.up[low(now.artist)]){delete fb.up[low(now.artist)];keepFb();yes.setAttribute('aria-pressed',false);return}like(now);say('More like '+now.artist);setTimeout(()=>say(''),2200)};
-no.onclick=run(async()=>{if(!now)return;const s=now;delete fb.up[low(s.artist)];fb.down[low(s.artist)]=s.artist;s.by.forEach(b=>fb.seed[b]=Math.max(.4,(fb.seed[b]||1)*.88));keepFb();names();
+no.onclick=run(async()=>{if(!now)return;const s=now;delete fb.up[low(s.artist)];fb.down[low(s.artist)]=s.artist;fb.ref[low(s.artist)]=s.uri;s.by.forEach(b=>fb.seed[b]=Math.max(.4,(fb.seed[b]||1)*.88));keepFb();names();
   await api('/me/player/next',{method:'POST'});say(s.artist+' will not come up again');setTimeout(()=>say(''),2600);setTimeout(()=>window.pollNow?.(),700)});
 const added=add;
 add=function(a){added(a);if(now&&a.id===now.albumId)like(now)};
@@ -235,5 +237,8 @@ function names(){
 box.append(mk('h3',{textContent:'What to play'}),seg,mk('h3',{textContent:'How far from your usual taste'}),dial,mk('div',{className:'ends'},mk('span',{textContent:'Close'}),mk('span',{textContent:'Adventurous'})),hint,mk('label',{},'DJ talks between songs',voiceBox),main,end,ban,mk('p',{textContent:'It skips artists you already play or have on your shelf. To find similar ones, it looks up your top artists on ListenBrainz, Wikidata and MusicBrainz, without your name or account.'}));
 tune.onclick=set_.onclick=()=>{again();names();open(rs)};
 show(null);
-window.shelfRadio={find,line,opt,pools};
+window.shelfRadio={find,line,opt,pools,fb,keepFb,refresh(){
+  keep();dial.value=opt.dial;hint.textContent=WORDS[opt.dial];[...seg.children].forEach((b,i)=>b.setAttribute('aria-pressed',['new','fresh','mix'][i]===opt.kind));
+  names();yes.setAttribute('aria-pressed',!!(now&&fb.up[low(now.artist)]));
+}};
 })();

@@ -301,9 +301,9 @@ $('more').addEventListener('click',()=>open(null));
 
 const [lookS,lookB]=sheet('looks','Change the look');
 function choices(title,list,now,pickFn){
-  const g=mk('div',{className:'opts'});
+  const g=mk('div',{className:'opts'});g.dataset.k=title;
   list.forEach(([v,name,bg])=>{const i=mk('i');i.style.background=bg;if(bg.startsWith('url'))i.style.backgroundSize='cover';
-    const b=mk('button',{onclick:()=>{[...g.children].forEach(x=>x.setAttribute('aria-pressed',x===b));pickFn(v)}},i,name);b.setAttribute('aria-pressed',v===now);g.append(b)});
+    const b=mk('button',{onclick:()=>{[...g.children].forEach(x=>x.setAttribute('aria-pressed',x===b));pickFn(v)}},i,name);b.dataset.v=v;b.setAttribute('aria-pressed',v===now);g.append(b)});
   lookB.append(mk('h3',{textContent:title}),g);
 }
 const thumb=k=>'url('+U+PHOTOS[k]+'?w=300'+Q+') center/cover';

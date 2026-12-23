@@ -379,8 +379,9 @@ async function pull(){
       l.items.forEach(x=>{const t=x.item||x.track;if(t?.album&&!found.has(t.album.id))found.set(t.album.id,{...slim(t.album),uri:t.uri})});
       if(l.items.length<50) break;
     }
-    const keep=shelf[target]?.id;
+    const keep=shelf[target]?.id,was=key();
     shelf=[...found.values()];set('shelf',shelf);saved=key();ready=true;
+    if(saved===was) return;
     target=Math.max(0,shelf.findIndex(a=>a.id===keep));pos=target;draw();
   }else if(shelf.length){ready=true;push()}
   else ready=true;
@@ -389,6 +390,7 @@ async function sync(){
   if($('app').hidden) return;
   try{await queue;await pull()}catch(e){if(/scope|permission|forbidden|403/i.test(e.message))needSignIn();else say('Sync failed: '+e.message)}
 }
+window.shelfSync=sync;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(ready||!shelf.length))sync()});
 (function begin(){
   if($('app').hidden){setTimeout(begin,300);return}

@@ -40,19 +40,24 @@ document.head.append(mk('style',{textContent:`
 /* ---------- the numbers ---------- */
 const small=u=>(u||'').replace('ab67616d0000b273','ab67616d00001e02');
 const keyNow=()=>{const d=new Date(Date.now()-14*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const face=x=>x.images?.[1]?.url||x.images?.[0]?.url||'';
+function shape(T){
+  const A={},Y={},want=6;
+  T.forEach((t,i)=>{const al=t.album,y=+al.release_date?.slice(0,4);if(y&&!Y[y])Y[y]={y,n:al.name,by:al.artists[0]?.name,img:al.images[0]?.url};
+    if(al.album_type==='single')return;const x=A[al.id]||={...slim(al),s:0};x.s+=110-i});
+  const ys=Object.values(Y).sort((x,y)=>x.y-y.y);
+  return{albums:Object.values(A).sort((x,y)=>y.s-x.s).slice(0,6),
+    songs:T.slice(0,6).map(t=>[t.name,t.artists.map(x=>x.name).join(', '),t.album.images[0]?.url]),uris:T.slice(0,40).map(t=>t.uri),
+    covers:[...new Set(T.map(t=>t.album.images[0]?.url).filter(Boolean))].slice(0,14),
+    years:ys.length<=want?ys:[...new Set(Array.from({length:want},(_,i)=>Math.round(i*(ys.length-1)/(want-1))))].map(i=>ys[i])};
+}
+window.monthKit={shape,face,keyNow};
 async function snap(){
   const top=(k,r,o=0,n=50)=>api('/me/top/'+k+'?limit='+n+'&time_range='+r+(o?'&offset='+o:''));
   const [a,t1,t2,long]=await Promise.all([top('artists','short_term'),top('tracks','short_term'),top('tracks','short_term',50),top('artists','long_term').catch(()=>null)]);
-  const T=[...(t1?.items||[]),...(t2?.items||[])],A={},Y={},pic=x=>x.images?.[1]?.url||x.images?.[0]?.url||'';
-  T.forEach((t,i)=>{const al=t.album,y=+al.release_date?.slice(0,4);if(y&&!Y[y])Y[y]={y,n:al.name,by:al.artists[0]?.name,img:al.images[0]?.url};
-    if(al.album_type==='single')return;const x=A[al.id]||={...slim(al),s:0};x.s+=110-i});
-  const old=new Set((long?.items||[]).map(x=>x.id)),ys=Object.values(Y).sort((x,y)=>x.y-y.y),want=6;
-  const m=get('months',{}),k=keyNow();
-  m[k]={v:2,at:Date.now(),albums:Object.values(A).sort((x,y)=>y.s-x.s).slice(0,6),artists:(a?.items||[]).slice(0,6).map(x=>({n:x.name,img:pic(x)})),
-    songs:T.slice(0,6).map(t=>[t.name,t.artists.map(x=>x.name).join(', '),t.album.images[0]?.url]),uris:T.slice(0,40).map(t=>t.uri),
-    covers:[...new Set(T.map(t=>t.album.images[0]?.url).filter(Boolean))].slice(0,14),
-    years:ys.length<=want?ys:[...new Set(Array.from({length:want},(_,i)=>Math.round(i*(ys.length-1)/(want-1))))].map(i=>ys[i]),
-    fresh:long?(a?.items||[]).filter(x=>!old.has(x.id)).slice(0,6).map(x=>({n:x.name,img:pic(x)})):[]};
+  const old=new Set((long?.items||[]).map(x=>x.id)),m=get('months',{}),k=keyNow();
+  m[k]={v:2,at:Date.now(),...shape([...(t1?.items||[]),...(t2?.items||[])]),artists:(a?.items||[]).slice(0,6).map(x=>({n:x.name,img:face(x)})),
+    fresh:long?(a?.items||[]).filter(x=>!old.has(x.id)).slice(0,6).map(x=>({n:x.name,img:face(x)})):[]};
   Object.keys(m).sort().slice(0,-24).forEach(x=>delete m[x]);set('months',m);return k;
 }
 

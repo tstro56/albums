@@ -133,7 +133,7 @@ async function poll(){
   busy=true;
   try{
     const before=st?.item?.id,began=Date.now();
-    st=await api('/me/player');stamp=(began+Date.now())/2;
+    st=await api('/me/player');stamp=(began+Date.now())/2;window.nowSt=st;window.pollNow=poll;
     playing=st?.is_playing?st.item?.album?.id||'':'';
     mark();paint();watchGuest();
     if(kara&&before!==st?.item?.id) sing();

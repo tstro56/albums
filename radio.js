@@ -204,7 +204,7 @@ mute.onclick=()=>{opt.voice=!opt.voice;keep();paintMute();if(!opt.voice)window.s
 function like(s){fb.up[low(s.artist)]={n:s.artist,m:s.m,at:Date.now(),song:s.name,img:s.img};fb.ref[low(s.artist)]=s.uri;s.by.forEach(b=>fb.seed[b]=Math.min(2.5,(fb.seed[b]||1)*1.15));keepFb();yes.setAttribute('aria-pressed',true)}
 yes.onclick=()=>{if(!now)return;if(fb.up[low(now.artist)]){delete fb.up[low(now.artist)];keepFb();yes.setAttribute('aria-pressed',false);return}like(now);say('More like '+now.artist);setTimeout(()=>say(''),2200)};
 no.onclick=run(async()=>{if(!now)return;const s=now;delete fb.up[low(s.artist)];fb.down[low(s.artist)]=s.artist;fb.ref[low(s.artist)]=s.uri;s.by.forEach(b=>fb.seed[b]=Math.max(.4,(fb.seed[b]||1)*.88));keepFb();names();
-  await api('/me/player/next',{method:'POST'});say(s.artist+' will not come up again');setTimeout(()=>say(''),2600);setTimeout(()=>window.pollNow?.(),700)});
+  await window.skipSong(1);say(s.artist+' will not come up again');setTimeout(()=>say(''),2600);setTimeout(()=>window.pollNow?.(),700)});
 const added=add;
 add=function(a){added(a);if(now&&a.id===now.albumId)like(now)};
 setInterval(()=>{

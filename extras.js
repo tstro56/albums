@@ -128,26 +128,64 @@ function jump(){
   if(i<0){if(st?.item)showGuest();return}
   go(i);
 }
+/* Know the next few songs, and have their covers ready, before anyone taps Next */
+let ahead=[],trail=[],gone=new Set(),holdTo=0,skipN=0,peekT=0;
+const warm=t=>{const u=t?.album?.images?.[0]?.url;if(u)new Image().src=u};
+async function peek(){
+  const id=st?.item?.id,n=skipN;if(!id||document.hidden||$('app').hidden) return;
+  try{
+    const q=await api('/me/player/queue');
+    if(st?.item?.id!==id||n!==skipN||(q?.currently_playing?.id||id)!==id) return;
+    ahead=q?.queue||[];ahead.slice(0,3).forEach(warm);
+  }catch{}
+}
+const peekSoon=window.peekSoon=ms=>{clearTimeout(peekT);peekT=setTimeout(peek,ms)};
+setInterval(()=>{if(st?.is_playing)peek()},45000);
+function apply(n,dir){
+  const was=st?.item,moved=was?.id!==n?.item?.id;
+  st=n;window.nowSt=st;window.pollNow=poll;
+  playing=st?.is_playing?st.item?.album?.id||'':'';
+  const land=moved?window.turnTo?.(was,st?.item,dir,kara):null;
+  mark();paint();watchGuest();land?.();
+  if(moved){if(kara)sing();peekSoon(1200)}
+}
 async function poll(){
   if(busy||$('app').hidden||document.hidden) return;
   busy=true;
   try{
-    const before=st?.item?.id,began=Date.now();
-    st=await api('/me/player');stamp=(began+Date.now())/2;window.nowSt=st;window.pollNow=poll;
-    playing=st?.is_playing?st.item?.album?.id||'':'';
-    mark();paint();watchGuest();
-    if(kara&&before!==st?.item?.id) sing();
+    const began=Date.now(),n=await api('/me/player');
+    /* right after a skip Spotify can still answer with the song that was skipped */
+    if(Date.now()<holdTo&&(!n?.item||gone.has(n.item.id))) setTimeout(poll,350);
+    else{
+      const was=st?.item;holdTo=0;gone.clear();stamp=(began+Date.now())/2;
+      if(was&&n?.item&&was.id!==n.item.id){trail.push(was);trail.splice(0,trail.length-30)}
+      apply(n,1);window.turnStop?.();
+    }
   }catch(e){}
   busy=false;
 }
+async function skipSong(dir){
+  const old=st?.item,n=++skipN,path='/me/player/'+(dir>0?'next':'previous');
+  if(!old){await api(path,{method:'POST'});setTimeout(poll,600);return}
+  const next=dir>0?ahead.shift():trail.pop();
+  if(dir>0)trail.push(old);else ahead.unshift(old);
+  gone.add(old.id);if(next)gone.delete(next.id);
+  holdTo=Date.now()+(dir>0?5000:2500);window.touched=0;
+  if(next?.album){stamp=Date.now();apply({...st,item:next,progress_ms:0,is_playing:true},dir);warm(ahead[0])}
+  else window.turnWait?.(dir);
+  try{await api(path,{method:'POST'})}
+  catch(e){if(n===skipN){holdTo=0;gone.clear();ahead=[];setTimeout(poll,50)}throw e}
+  if(n===skipN)setTimeout(poll,next?700:250);
+}
+window.skipSong=skipSong;
 const send=run(async(path,method='PUT')=>{await api('/me/player/'+path,{method});setTimeout(poll,600)});
 $('pp').onclick=$('mini').onclick=()=>{
   if(st?.is_playing) send('pause');
   else if(st?.item) run(async()=>{const on=await pickDevice();if(on)await api('/me/player/play?device_id='+on.id,{method:'PUT'});setTimeout(poll,600)})();
   else if(shelf[target]) play(shelf[target]);
 };
-$('prev').onclick=()=>send('previous','POST');
-$('next').onclick=()=>send('next','POST');
+$('prev').onclick=run(()=>skipSong(-1));
+$('next').onclick=run(()=>skipSong(1));
 $('shuf').onclick=()=>send('shuffle?state='+!st?.shuffle_state);
 $('seek').onchange=e=>{st.progress_ms=+e.target.value;stamp=Date.now();send('seek?position_ms='+Math.round(e.target.value));e.target.blur()};
 $('vol').onchange=e=>{send('volume?volume_percent='+e.target.value);e.target.blur()};

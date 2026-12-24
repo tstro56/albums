@@ -130,6 +130,7 @@ async function api(path,opt={}){
   if(Date.now()>get('tok2').x) await token({grant_type:'refresh_token',refresh_token:get('tok2').r});
   const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+get('tok2').a}});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(/no active device|device not found/i.test(e.error?.message)?NOWHERE:e.error?.message||'Spotify error '+r.status)}
+  if(opt.method&&/player\/(queue|shuffle|play)/.test(path))window.peekSoon?.(1500);
   const t=await r.text(); try{return JSON.parse(t)}catch{return null}
 }
 const run=f=>async(...a)=>{try{say('');await f(...a)}catch(e){say(e.message)}};
@@ -364,13 +365,14 @@ requestAnimationFrame(fx);
   }catch(e){alert(e.message)}
 })();
 </script>
-<script src="extras.js?v=11"></script>
+<script src="extras.js?v=12"></script>
 <script src="sleek.js?v=10"></script>
-<script src="radio.js?v=4"></script>
+<script src="radio.js?v=5"></script>
 <script src="more.js?v=3"></script>
 <script src="month.js?v=3"></script>
 <script src="devices.js?v=3"></script>
 <script src="sync.js?v=1"></script>
 <script src="side.js?v=1"></script>
+<script src="swap.js?v=1"></script>
 </body>
 </html>

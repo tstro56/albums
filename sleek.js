@@ -123,7 +123,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- moving background ---------- */
 const PHOTOS={room:'1696814543693-31fcf942ccb7',cafe:'1600093463592-8e36ae95ef56',rain:'1548232979-6c557ee14752'};
-const KIND={color:0,room:1,cafe:1,lake:2,rain:3};
+const SCENES={color:0,room:1,cafe:1,lake:2,rain:3};
 let sky=null,gl=null;
 const FS=`precision highp float;
 uniform vec2 R,F,IA,IB;uniform float T,M,KA,KB,G,X,P,L;uniform vec3 C0,C1,C2,C3;uniform sampler2D A,B;
@@ -174,7 +174,7 @@ void main(){vec2 u=gl_FragCoord.xy/R;float a=R.x/R.y;vec3 c;
   c+=C3*smoothstep(r,r*.35,length((u-p)*vec2(a,1.)))*(.10+.12*sin(T*.7+k*2.))*(L>.5?1.4:1.);}
  if(L<.5)c*=1.-.42*pow(length((u-.5)*vec2(1.05,1.1)),2.2);
  c+=(h(gl_FragCoord.xy+fract(T))-.5)/160.;gl_FragColor=vec4(c,1.);}`;
-let U1=null,tex={},scene=get('bg2','color');if(!(scene in KIND))scene='color';
+let U1=null,tex={},scene=get('bg2','color');if(!(scene in SCENES))scene='color';
 let from=scene,mix=1,cur=null,goal=null,pulse=0;
 const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 const toHsl=([r,g,b])=>{const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m;let H=0;if(d)H=M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;return[H*60,d?d/(1-Math.abs(2*l-1)):0,l]};
@@ -225,7 +225,7 @@ function paintSky(now){
   bind(gl.TEXTURE0,from,U1.IA);bind(gl.TEXTURE1,scene,U1.IB);
   const r=stage.getBoundingClientRect();
   gl.uniform2f(U1.R,w,hh);gl.uniform2f(U1.F,r.width?(r.left+r.width/2+shift.x)/innerWidth:.5,1-(r.top+r.height/2+shift.y)/innerHeight);
-  gl.uniform1f(U1.T,t0+20);gl.uniform1f(U1.M,mix);gl.uniform1f(U1.KA,KIND[from]);gl.uniform1f(U1.KB,KIND[scene]);
+  gl.uniform1f(U1.T,t0+20);gl.uniform1f(U1.M,mix);gl.uniform1f(U1.KA,SCENES[from]);gl.uniform1f(U1.KB,SCENES[scene]);
   gl.uniform1f(U1.G,grade[0]);gl.uniform1f(U1.X,grade[1]);gl.uniform1f(U1.P,pulse);gl.uniform1f(U1.L,mood==='airy'?1:0);
   cur.forEach((c,i)=>gl.uniform3f(U1['C'+i],...c));gl.drawArrays(gl.TRIANGLES,0,3);
 }
@@ -246,11 +246,12 @@ function sample(url){
     ok(pals[url]=out.sort((m,n)=>lum(m)-lum(n)))}catch{ok(null)}};i.src=url.startsWith('data:')?url:url+'?c'});
 }
 function recolor(){
-  const s=pal.map(toHsl),vivid=s.slice().sort((a,b)=>b[1]*(1-Math.abs(b[2]-.5))-a[1]*(1-Math.abs(a[2]-.5)))[0],H=vivid[0],grey=vivid[1]<.14;let acc;
+  const s=pal.map(toHsl),vivid=s.slice().sort((a,b)=>b[1]*(1-Math.abs(b[2]-.5))-a[1]*(1-Math.abs(a[2]-.5)))[0],grey=vivid[1]<.14,H=grey?32:vivid[0];let acc;
   if(mood==='amber'){goal=[[.09,.045,.025],[.40,.18,.07],[.83,.46,.15],[1,.82,.54]].map((c,i)=>lerp(c,pal[i],.14));acc=[1,.75,.4]}
   else if(mood==='neon'){const N=grey?310:[325,285,190,150,12].sort((a,b)=>Math.min(Math.abs(a-H),360-Math.abs(a-H))-Math.min(Math.abs(b-H),360-Math.abs(b-H)))[0];goal=[[.022,.016,.06],hsl(N+38,.8,.2),hsl(N,1,.54),hsl(N+165,1,.7)];acc=hsl(N,1,.68)}
-  else if(mood==='airy'){goal=[hsl(H,grey?.06:.24,.6),hsl(s[1][0],Math.min(.34,s[1][1]),.78),hsl(s[2][0],Math.min(.6,s[2][1]),.88),[1,.985,.95]];acc=hsl(H,grey?.1:.65,.36)}
-  else{goal=[hsl(s[0][0],Math.min(1,s[0][1]*1.1),Math.min(.13,s[0][2])),hsl(s[1][0],Math.min(1,s[1][1]*1.25),Math.max(.2,Math.min(.38,s[1][2]))),hsl(H,Math.min(1,vivid[1]*1.25),Math.max(.44,Math.min(.6,vivid[2]))),hsl(s[3][0],Math.min(1,s[3][1]*1.1),Math.max(.7,Math.min(.86,s[3][2])))];acc=hsl(H,grey?.25:Math.max(.6,vivid[1]),.7)}
+  else if(mood==='airy'){goal=[hsl(H,grey?.2:.24,.6),grey?hsl(34,.3,.78):hsl(s[1][0],Math.min(.34,s[1][1]),.78),grey?hsl(38,.5,.88):hsl(s[2][0],Math.min(.6,s[2][1]),.88),[1,.985,.95]];acc=hsl(H,grey?.5:.65,.36)}
+  else if(grey){goal=[[.075,.05,.035],[.25,.15,.095],[.60,.39,.23],[.93,.81,.64]].map((c,i)=>lerp(c,pal[i],.16));acc=[.97,.76,.49]}
+  else{goal=[hsl(s[0][0],Math.min(1,s[0][1]*1.1),Math.min(.13,s[0][2])),hsl(s[1][0],Math.min(1,s[1][1]*1.25),Math.max(.2,Math.min(.38,s[1][2]))),hsl(H,Math.min(1,vivid[1]*1.25),Math.max(.44,Math.min(.6,vivid[2]))),hsl(s[3][0],Math.min(1,s[3][1]*1.1),Math.max(.7,Math.min(.86,s[3][2])))];acc=hsl(H,Math.max(.6,vivid[1]),.7)}
   const st=body.style;st.setProperty('--acc',rgb(acc));st.setProperty('--on',lum(acc)>.36?'#171008':'#ffffff');
   if(mood!=='airy'){const k=lerp(goal[0],goal[1],.3).map(v=>v*.75);st.setProperty('--card',rgb(k).replace('rgb','rgba').replace(')',',.84)'))}else st.removeProperty('--card');
   body.dataset.mood=mood;
@@ -307,7 +308,7 @@ function sheet(id,name){
   const box=mk('div'),s=mk('aside',{id,className:'sheet'},mk('div',{className:'hd'},mk('h2',{textContent:name}),mk('button',{textContent:'Close',onclick:()=>open(null)})),box);
   s.setAttribute('aria-label',name);s.inert=true;$('app').append(s);sheets.push(s);return[s,box];
 }
-function open(s){sheets.forEach(x=>x.inert=!x.classList.toggle('open',x===s&&!x.classList.contains('open')));if(s)head.hidden=true}
+function open(s){sheets.forEach(x=>x.inert=!x.classList.toggle('open',x===s&&!x.classList.contains('open')));body.classList.toggle('paneled',sheets.some(x=>x.classList.contains('open')));if(s)head.hidden=true}
 const top=(label,d,right,fn)=>{const b=mk('button',{className:'top',title:label,innerHTML:icon(d),onclick:fn});b.setAttribute('aria-label',label);b.style.right=right+'px';$('app').append(b)};
 stage.addEventListener('pointerdown',()=>open(null));
 $('more').addEventListener('click',()=>open(null));
@@ -352,11 +353,14 @@ async function fillQueue(){
     ql.replaceChildren(...(r?.currently_playing?[mk('h3',{textContent:'Playing now'}),song(r.currently_playing)]:[]),mk('h3',{textContent:'Next'}),...(l.length?l.slice(0,20).map(t=>song(t)):[mk('p',{textContent:'Nothing is lined up. Search above, or flip an album and tap + beside a song.'})]));
   }catch(e){ql.replaceChildren(mk('p',{textContent:'The queue could not load. '+e.message}))}
 }
-qf.onsubmit=e=>{e.preventDefault();run(async()=>{
+let qT=0,qN=0;
+qi.oninput=()=>{clearTimeout(qT);qN++;qT=setTimeout(()=>qi.value.trim().length===1||songs(),qi.value.trim()?350:0)};
+qf.onsubmit=e=>{e.preventDefault();clearTimeout(qT);songs()};
+async function songs(){const n=++qN;try{
   const v=qi.value.trim();if(!v){qr.replaceChildren();return}
-  const l=(await api('/search?type=track&limit=6&q='+encodeURIComponent(v))).tracks.items;
+  const l=(await api('/search?type=track&limit=6&q='+encodeURIComponent(v))).tracks.items;if(n!==qN) return;
   qr.replaceChildren(...(l.length?l.map(t=>{const b=mk('button',{textContent:'Add'});b.setAttribute('aria-label','Add '+t.name+' to the queue');b.onclick=run(async()=>{await enqueue(t.uri);b.textContent='Added';b.disabled=true;setTimeout(fillQueue,700)});return song(t,b)}):[mk('p',{textContent:'No songs found. Try the artist name too.'})]));
-})()};
+}catch(e){if(n===qN)qr.replaceChildren(mk('p',{textContent:e.message}))}}
 const qb=mk('button',{id:'qb',title:'Up next',innerHTML:icon('M4 6h16M4 12h10M4 18h10M18 11v7M14.500 14.500h7'),onclick:()=>{open(qS);if(qS.classList.contains('open'))fillQueue()}});qb.setAttribute('aria-label','Up next');
 $('mic').before(qb);
 const sides=$('ctl').querySelectorAll('span');sides[1].prepend($('rnd'));$('jump').hidden=true;
@@ -467,6 +471,6 @@ setInterval(()=>{
   if(auto.checked&&playing&&Date.now()-active>60000&&!document.querySelector('dialog[open],.sheet.open,.flip.on')&&!body.classList.contains('listen'))listen(true,false);
 },300);
 firstPhoto();
-window.shelfUI={mk,icon,sheet,open,lookB,sample,toHsl,hsl,rgb,lum,silk:on=>{const v=on?'color':get('bg2','color');if(v!==scene&&v in KIND){from=scene;scene=v;mix=0}}};
+window.shelfUI={mk,icon,sheet,open,lookB,sample,toHsl,hsl,rgb,lum,silk:on=>{const v=on?'color':get('bg2','color');if(v!==scene&&v in SCENES){from=scene;scene=v;mix=0}}};
 draw();
 })();

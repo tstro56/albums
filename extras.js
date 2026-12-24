@@ -161,6 +161,7 @@ async function peek(){
     ahead=(q?.queue||[]).map(norm);ahead.slice(0,3).forEach(warm);
   }catch{}
 }
+window.upNext=()=>ahead;
 const peekSoon=window.peekSoon=ms=>{clearTimeout(peekT);peekT=setTimeout(peek,ms)};
 setInterval(()=>{if(st?.is_playing)peek()},45000);
 function apply(n,dir){

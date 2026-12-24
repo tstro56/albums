@@ -228,13 +228,20 @@ $('top').onclick=run(async()=>{
   const n=addMany(best.map(f=>slim(f.album)));
   say(n?'Added '+n+(n===1?' album':' albums')+' you play a lot':best.length?'Your top albums are already on the shelf':'Not enough listening history to pick albums yet');
 });
-$('find').onclick=run(async()=>{
-  const q=$('q').value.trim(); if(!q) return;
+let findT=0,findN=0;
+async function findAlbums(){
+  clearTimeout(findT);const n=++findN,q=$('q').value.trim(),out=$('results');if(!q){out.replaceChildren();return}
   const link=q.match(/album[/:]([A-Za-z0-9]{22})/);
-  const list=link?[await api('/albums/'+link[1])]:(await api('/search?type=album&limit=10&q='+encodeURIComponent(q))).albums.items;
-  $('results').replaceChildren(...list.map(a=>tile(slim(a),add)));if(!list.length)$('results').append(el('p','No albums found. Try the artist name too.'));
-});
-$('q').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+  try{
+    const list=link?[await api('/albums/'+link[1])]:(await api('/search?type=album&limit=10&q='+encodeURIComponent(q))).albums.items.filter(Boolean);
+    if(n!==findN) return;
+    out.replaceChildren(...list.map(a=>tile(slim(a),add)));if(!list.length)out.append(el('p','No albums found. Try the artist name too.'));
+  }catch(e){if(n===findN)out.replaceChildren(el('p',e.message))}
+}
+$('find').onclick=findAlbums;
+/* results follow the typing, once it pauses; one letter alone is too broad to look up */
+$('q').oninput=()=>{clearTimeout(findT);findN++;const q=$('q').value.trim();if(q.length!==1)findT=setTimeout(findAlbums,q?350:0)};
+$('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findAlbums()}};
 $('copy').onclick=run(async()=>{await navigator.clipboard.writeText(JSON.stringify(shelf));say('List copied')});
 $('paste').onclick=run(async()=>{
   const t=prompt('Paste your copied list'); if(!t) return;
@@ -315,7 +322,7 @@ const info=run(async()=>{
   aa.onclick=()=>{const f=get('fonts',{});f[a.id]=((f[a.id]||0)+1)%faces.length;set('fonts',f);back.style.setProperty('--face',faces[f[a.id]])};
   foot.append(fb,aa,el('small','STEREO '+a.id.slice(0,6).toUpperCase()));
   const acts=el('div','','acts'),p=el('button','Play album','main'),rm=el('button','Remove');
-  p.onclick=()=>play(a); rm.onclick=()=>{shelf.splice(shelf.indexOf(a),1);set('shelf',shelf);draw()};
+  p.onclick=()=>play(a); rm.onclick=()=>{const at=shelf.findIndex(x=>x.id===a.id);if(at<0)return;const gone=shelf.splice(at,1)[0];set('shelf',shelf);draw();window.offerUndo?.(gone,at)};
   acts.append(p,rm); back.replaceChildren(el('h2',a.name),el('p',a.by),acts,foot);
   let list;
   try{list=await tracksOf(a.id)}catch(e){
@@ -328,9 +335,9 @@ const info=run(async()=>{
   back.querySelector('.oops')?.remove();
   back.querySelectorAll('.t,.side').forEach(x=>x.remove());
   foot.before(...list.flatMap((t,i)=>{
-    const b=el('button','','t'),sec=Math.floor(t.duration_ms/1000);
+    const b=el('button','','t'),sec=Math.floor(t.duration_ms/1000);b.dataset.uri=t.uri;
     b.append(el('small',i+1),el('span',t.name),el('small',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')));
-    b.onclick=()=>{back.querySelectorAll('.t').forEach(x=>x.classList.toggle('on',x===b));play(a,i)};
+    b.onclick=()=>{window.songTap=Date.now();back.querySelectorAll('.t').forEach(x=>x.classList.toggle('on',x===b));play(a,i)};
     const half=Math.ceil(list.length/2);
     return i===0?[el('div','Side A','side'),b]:i===half?[el('div','Side B','side'),b]:[b];
   }));
@@ -371,7 +378,7 @@ stage.addEventListener('wheel',e=>{
   wheel+=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
   if(Math.abs(wheel)>=50){go(target+Math.sign(wheel));wheel=0}
 },{passive:false});
-stage.onkeydown=e=>{if(e.key==='ArrowRight')go(target+1);if(e.key==='ArrowLeft')go(target-1);if(e.key==='Enter'&&e.target===stage)flip()};
+stage.onkeydown=e=>{if(e.shiftKey)return;if(e.key==='ArrowRight')go(target+1);if(e.key==='ArrowLeft')go(target-1);if(e.key==='Enter'&&e.target===stage)flip()};
 $('results').onclick=e=>{const c=e.target.closest('.al');if(c)c.style.opacity=.4};
 $('open').onclick=()=>$('dlg').showModal();
 $('close').onclick=()=>$('dlg').close();
@@ -413,15 +420,16 @@ requestAnimationFrame(fx);
   }catch(e){tell(e.message)}
 })();
 </script>
-<script src="extras.js?v=13"></script>
-<script src="sleek.js?v=12"></script>
+<script src="extras.js?v=14"></script>
+<script src="sleek.js?v=13"></script>
 <script src="radio.js?v=6"></script>
 <script src="more.js?v=4"></script>
 <script src="month.js?v=3"></script>
 <script src="devices.js?v=4"></script>
 <script src="sync.js?v=1"></script>
-<script src="side.js?v=1"></script>
+<script src="side.js?v=2"></script>
 <script src="swap.js?v=1"></script>
+<script src="nice.js?v=1"></script>
 <script src="touch.js?v=1"></script>
 </body>
 </html>

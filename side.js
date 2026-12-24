@@ -14,6 +14,8 @@ css.textContent=`#side{display:none;--lc:#fff8ee;--ls:#000a}[data-mood=airy] #si
 #side p.on span{background:linear-gradient(90deg,var(--lc) var(--p,0%),color-mix(in srgb,var(--lc) 50%,#0000) var(--p,0%));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:#0000}
 #side .pad{height:var(--pad,40px)}
 #side p.plain{white-space:pre-wrap;opacity:.95;font-size:1.08rem;font-weight:600;line-height:1.4;text-wrap:wrap}
+#side p.say.head{margin-bottom:8px;opacity:.8}#side .un{display:flex;gap:10px;align-items:center;margin-bottom:9px;letter-spacing:0}#side .un img{width:40px;height:40px;border-radius:6px;flex:none}#side .un div{min-width:0;line-height:1.2}#side .un b,#side .un small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 10px var(--ls)}#side .un b{font-size:1rem}#side .un small{font-size:.82rem;font-weight:500;opacity:.8}
+#side.tight .head{display:none}#side.tight .un small::before{content:'Up next: '}
 #side p.say{font-size:1rem;font-weight:500;opacity:.75}
 .sleek.sidelyr:not(.listen):not(.story) #side.tight{font-size:1.3rem;-webkit-mask:linear-gradient(#0000,#000 8px,#000 calc(100% - 16px),#0000);mask:linear-gradient(#0000,#000 8px,#000 calc(100% - 16px),#0000)}#side.tight p{margin-bottom:8px}
 .sleek.sidelyr.capoff #cap{opacity:0!important}
@@ -34,8 +36,23 @@ async function load(t){
     const got=await W.find(t);if(key!==t.id) return;
     w=got;
     if(w.timed) fill(...w.timed.map(x=>p(x[1])));
-    else fill(w.plain?p(w.plain,'plain'):p('No lyrics found for this song.','say'));
+    else if(w.plain) fill(p(w.plain,'plain'));else instead(true);
   }catch{if(key===t.id){key='';retry=Date.now()+15000;fill(p('Lyrics could not load. Trying again soon.','say'))}}
+}
+/* no lyrics: show the next songs in that space, unless that is switched off */
+let wish=get('sideNext',true),shownNext='';
+function instead(force){
+  const l=wish?(window.upNext?.()||[]).slice(0,6):[],k=wish+l.map(t=>t.id).join();
+  if(!force&&k===shownNext) return;
+  shownNext=k;
+  if(!l.length){fill(p('No lyrics found for this song.','say'));return}
+  const h=document.createElement('p');h.className='say head';h.textContent='Up next';
+  fill(h,...l.map(t=>{const d=document.createElement('div'),i=new Image(),x=document.createElement('div'),n=document.createElement('b'),a=document.createElement('small');
+    d.className='un';i.alt='';i.src=(t.album?.images||[]).at(-1)?.url||BLANK;n.textContent=t.name;a.textContent=(t.artists||[]).map(y=>y.name).join(', ');x.append(n,a);d.append(i,x);return d}));
+}
+if(window.shelfUI){
+  const {mk,lookB}=shelfUI,c=mk('input',{type:'checkbox',id:'nextOn',checked:wish,onchange:()=>{wish=c.checked;set('sideNext',wish);if(w&&!w.timed&&!w.plain)instead(true)}});
+  lookB.append(mk('label',{},'Phone on its side: show the next songs when there are no lyrics',c));
 }
 /* sit between the title and whatever the player looks like right now */
 function fit(){
@@ -62,6 +79,7 @@ function tick(){
   if(!show||document.hidden||document.body.classList.contains('listen')) return;
   fit();
   if(t.id!==key&&Date.now()>retry) load(t);
+  if(w&&!w.timed&&!w.plain){instead();return}
   if(!w?.timed) return;
   const ms=W.at()+250;let n=-1;while(n+1<w.timed.length&&w.timed[n+1][0]<=ms)n++;
   if(n!==line){

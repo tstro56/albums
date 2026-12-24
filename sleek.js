@@ -212,9 +212,9 @@ const GRADE={album:[.38,.72],amber:[.34,.74],neon:[.68,.5],airy:[.22,1.12]};
 let grade=GRADE.album.slice(),t0=0,lastF=0,slow=0,count=0,q=get('quality',0)||.7;
 function paintSky(now){
   requestAnimationFrame(paintSky);
-  if(!U1||!goal||document.hidden||now-lastF<31) return;
-  const gap=now-lastF;lastF=now;
-  if(gap<400&&!get('quality',0)&&mix>=1){slow+=gap;if(++count===40){if(slow/40>52&&q>.36)q*=.78;slow=count=0}}
+  if(!U1||!goal||document.hidden||now-lastF<(window.gliding?64:31)) return;
+  const gap=now-lastF;lastF=now;if(window.gliding)slow=count=0;
+  if(gap<400&&!window.gliding&&!get('quality',0)&&mix>=1){slow+=gap;if(++count===40){if(slow/40>52&&q>.36)q*=.78;slow=count=0}}
   const w=Math.round(innerWidth*q),hh=Math.round(innerHeight*q);
   if(sky.width!==w||sky.height!==hh){sky.width=w;sky.height=hh;gl.viewport(0,0,w,hh)}
   if(!still)t0+=Math.min(gap,100)/1000;
@@ -287,7 +287,7 @@ render=function(){
     const a=Math.min(A,1),g=Math.sign(d),x=g*(a*S*.9+Math.max(0,A-1)*S*.52),arc=Math.sin(Math.min(1,a)*Math.PI)*S*.07;
     el.style.translate='';
     el.style.transform=`translate3d(${x}px,${a*S*.19-arc-up}px,${(1-a)*30}px) rotateY(${-g*a*20}deg) scale(${1-a*.38})`;
-    el.style.zIndex=1000-Math.round(A*10);el.classList.remove('as-spine');
+    el.style.zIndex=KIND==='Computer'?1000-Math.round(A*10):1000-Math.round(A)*2-(d>0);el.classList.remove('as-spine');
     el.style.opacity=table&&d>0?Math.max(0,1-d*1.6):'';el.hidden=A>7||(table&&d>.8);
   });
 };
@@ -454,7 +454,7 @@ let was='',wasSong='';
 setInterval(()=>{
   if($('app').hidden) return;
   const g=document.querySelector('#guest'),a=shelf[Math.max(0,Math.min(shelf.length-1,Math.round(pos)))],img=window.skyCover||(g?g.querySelector('.cover').getAttribute('src'):a?.img);
-  if(img&&img!==palKey){palKey=img;sample(img).then(p=>{if(p&&palKey===img){pal=p;recolor()}})}
+  if(img&&img!==palKey&&!window.gliding){palKey=img;sample(img).then(p=>{if(p&&palKey===img){pal=p;recolor()}})}
   const t=$('now').children[0].textContent,b=$('now').children[1].textContent;
   if(g){$('title').textContent=t;$('by').textContent=b}
   else if(was==='g'){$('title').textContent=a?.name||'';$('by').textContent=a?.by||''}

@@ -108,17 +108,35 @@ dialog{width:min(640px,94vw);max-height:85vh;background:#201612;color:var(--ink)
 <script>
 const $=id=>document.getElementById(id), redirect=location.origin+location.pathname.replace(/index\.html$/,'');
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const set=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn('Storage is full',k)}};
 let shelf=get('shelf',[]);
 if(!get('cid','')) set('cid','055ed453e774418caf5588df20eeb074');
-const say=t=>$('msg').textContent=t;
+let sayT=0;const say=t=>{$('msg').textContent=t;clearTimeout(sayT);if(t)sayT=setTimeout(()=>$('msg').textContent='',Math.max(5000,t.length*90))};
+/* a plain record, for songs and albums that come without a cover */
+const BLANK='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><rect width="640" height="640" fill="#3b2a22"/><circle cx="320" cy="320" r="230" fill="#120d0b"/><g fill="none" stroke="#ffffff18" stroke-width="3"><circle cx="320" cy="320" r="200"/><circle cx="320" cy="320" r="165"/><circle cx="320" cy="320" r="130"/></g><circle cx="320" cy="320" r="78" fill="#d98a4a"/><circle cx="320" cy="320" r="9" fill="#120d0b"/></svg>');
 
+const limit=ms=>{const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
+function signedOut(why){
+  localStorage.removeItem('tok2');$('app').hidden=true;$('setup').hidden=false;$('setup').querySelector('p').textContent=why;
+}
 async function token(body){
-  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:get('cid',''),...body})});
-  const j=await r.json();
-  if(!r.ok){localStorage.removeItem('tok2');throw Error('Sign-in failed. Reload and sign in again.')}
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',signal:limit(15000),body:new URLSearchParams({client_id:get('cid',''),...body})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){
+    if(r.status===400&&body.refresh_token&&j.error==='invalid_grant'){
+      if(get('tok2',null)&&get('tok2').r!==body.refresh_token) return;
+      signedOut('Spotify signed you out. Sign in again and your shelf comes right back.');
+    }
+    throw Error('Spotify sign-in did not work. Try again in a moment.');
+  }
   set('tok2',{a:j.access_token,r:j.refresh_token||body.refresh_token,x:Date.now()+(j.expires_in-60)*1000});
 }
+/* Spotify accepts each renewal code once, so only one request (in one tab) may use it */
+let renewing=null;
+const renew=used=>renewing||=(async()=>{
+  const go=async()=>{const t=get('tok2',null);if(!t)throw Error('Sign in to Spotify first');if(t.a===used)await token({grant_type:'refresh_token',refresh_token:t.r})};
+  await(navigator.locks?navigator.locks.request('renew',go):go());
+})().finally(()=>renewing=null);
 $('login').onclick=async()=>{
   const v=[...crypto.getRandomValues(new Uint8Array(48))].map(b=>b.toString(16).padStart(2,'0')).join('');
   set('ver',v);
@@ -126,12 +144,27 @@ $('login').onclick=async()=>{
   const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
   location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:get('cid',''),response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:c,scope:'user-read-playback-state user-modify-playback-state user-top-read playlist-read-private playlist-modify-private'});
 };
-async function api(path,opt={}){
-  if(Date.now()>get('tok2').x) await token({grant_type:'refresh_token',refresh_token:get('tok2').r});
-  const r=await fetch('https://api.spotify.com/v1'+path,{...opt,headers:{Authorization:'Bearer '+get('tok2').a}});
-  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(/no active device|device not found/i.test(e.error?.message)?NOWHERE:e.error?.message||'Spotify error '+r.status)}
+let restTill=0;
+async function api(path,opt={},again){
+  let t=get('tok2',null);if(!t) throw Error('Sign in to Spotify first');
+  if(Date.now()>t.x){await renew(t.a);t=get('tok2',null)}
+  const pause=restTill-Date.now();
+  if(pause>0&&!opt.method){if(pause>30000)throw Error('Spotify asked for a break (rate limit). It will work again in a few minutes.');await new Promise(r=>setTimeout(r,pause))}
+  let r;
+  try{r=await fetch('https://api.spotify.com/v1'+path,{signal:limit(12000),...opt,headers:{Authorization:'Bearer '+t.a}})}
+  catch{throw Error(navigator.onLine===false?'You are offline. Check your Wi-Fi.':'Could not reach Spotify. Check your connection.')}
+  if(r.status===401&&!again){await renew(t.a);return api(path,opt,true)}
+  if(r.status===429)restTill=Date.now()+(+r.headers.get('Retry-After')||5)*1000;
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(/no active device|device not found/i.test(e.error?.message)?NOWHERE:e.error?.message||(r.status>499?'Spotify is having trouble. Try again in a moment.':'Spotify error '+r.status))}
   if(opt.method&&/player\/(queue|shuffle|play)/.test(path))window.peekSoon?.(1500);
-  const t=await r.text(); try{return JSON.parse(t)}catch{return null}
+  const x=await r.text(); try{return JSON.parse(x)}catch{return null}
+}
+/* every song on an album, also past the 50 that Spotify sends at first */
+async function tracksOf(id){
+  if(cache[id]) return cache[id];
+  const a=await api('/albums/'+id),l=a.tracks.items;
+  while(l.length<(a.tracks.total||0)){const m=(await api('/albums/'+id+'/tracks?limit=50&offset='+l.length))?.items||[];if(!m.length)break;l.push(...m)}
+  return cache[id]=l;
 }
 const run=f=>async(...a)=>{try{say('');await f(...a)}catch(e){say(e.message)}};
 
@@ -169,12 +202,16 @@ const play=run(async(a,i)=>{
 });
 function tile(a,tap,remove){
   const d=document.createElement('div'),b=document.createElement('button'),i=new Image(),n=document.createElement('b'),s=document.createElement('small');
-  d.className='al'; i.src=a.img; i.alt=''; n.textContent=a.name; s.textContent=a.by; b.append(i,n,s); b.onclick=()=>tap(a); d.append(b);
+  d.className='al'; i.loading='lazy'; i.src=a.img||BLANK; i.alt=''; n.textContent=a.name; s.textContent=a.by; b.append(i,n,s); b.onclick=()=>tap(a); d.append(b);
   if(remove){const x=document.createElement('button');x.className='x';x.textContent='Remove';x.onclick=remove;d.append(x)}
   return d;
 }
 const slim=a=>({id:a.id,name:a.name,by:a.artists.map(x=>x.name).join(', '),img:a.images[0]?.url||''});
 function add(a){if(!shelf.some(s=>s.id===a.id)){shelf.push(a);set('shelf',shelf);draw()}say('Added '+a.name)}
+function addMany(l){
+  const n=shelf.length;l.forEach(a=>{if(a?.id&&a.name&&!shelf.some(s=>s.id===a.id))shelf.push(a)});
+  if(shelf.length>n){set('shelf',shelf);draw()}return shelf.length-n;
+}
 $('top').onclick=run(async()=>{
   say('Looking through your top tracks');
   const found={};
@@ -188,20 +225,21 @@ $('top').onclick=run(async()=>{
     if(items.length<50) break;
   }
   const best=Object.values(found).filter(f=>f.n>1).sort((a,b)=>b.score-a.score).slice(0,20);
-  best.forEach(f=>add(slim(f.album)));
-  say(best.length?'Added your top '+best.length+' albums':'Not enough listening history to pick albums yet');
+  const n=addMany(best.map(f=>slim(f.album)));
+  say(n?'Added '+n+(n===1?' album':' albums')+' you play a lot':best.length?'Your top albums are already on the shelf':'Not enough listening history to pick albums yet');
 });
 $('find').onclick=run(async()=>{
   const q=$('q').value.trim(); if(!q) return;
   const link=q.match(/album[/:]([A-Za-z0-9]{22})/);
   const list=link?[await api('/albums/'+link[1])]:(await api('/search?type=album&limit=10&q='+encodeURIComponent(q))).albums.items;
-  $('results').replaceChildren(...list.map(a=>tile(slim(a),add)));
+  $('results').replaceChildren(...list.map(a=>tile(slim(a),add)));if(!list.length)$('results').append(el('p','No albums found. Try the artist name too.'));
 });
 $('q').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
 $('copy').onclick=run(async()=>{await navigator.clipboard.writeText(JSON.stringify(shelf));say('List copied')});
 $('paste').onclick=run(async()=>{
   const t=prompt('Paste your copied list'); if(!t) return;
-  const l=JSON.parse(t); l.forEach(add); say('List loaded');
+  let l;try{l=JSON.parse(t)}catch{} if(!Array.isArray(l)) throw Error('That does not look like a copied list');
+  const n=addMany(l); say(n?'Added '+n+(n===1?' album':' albums'):'Those albums are already on your shelf');
 });
 const stage=$('stage'),cache={};
 let pos=0,target=0,vel=0,last=0,shown='',drag=null,ac,wheel=0;
@@ -209,7 +247,7 @@ function draw(){
   $('recs').replaceChildren(...shelf.map(a=>{
     const d=document.createElement('div');d.className='rec';
     d.innerHTML='<div class="disc"><i></i></div><div class="flip"><div class="face front"><img><span class="corner"></span></div><div class="face back"></div></div>';
-    const i=d.querySelector('img');i.src=a.img;i.alt=a.name;return d;
+    const i=d.querySelector('img');i.loading='lazy';i.src=a.img||BLANK;i.alt=a.name;return d;
   }));
   $('empty').hidden=shelf.length>0; $('plank').hidden=$('niche').hidden=!shelf.length;
   target=Math.max(0,Math.min(target,shelf.length-1)); shown=''; kick();
@@ -259,7 +297,7 @@ function tint(a,back){
     back.style.setProperty('--sleeve','rgb('+main+')');back.style.setProperty('--print',light?'#120c08':'#fbf4e8');
     if(shown===a.id)document.documentElement.style.setProperty('--tint',[r,g,b].map(n=>Math.round(n/w)).join(','));
   }catch{}};
-  i.src=a.img+'?c';
+  i.src=a.img?a.img+'?c':BLANK;
 }
 const faces=["'Playfair Display',Georgia,serif","'Bebas Neue',Impact,sans-serif","'Special Elite',Courier,monospace","'Caveat',cursive"];
 const info=run(async()=>{
@@ -279,8 +317,15 @@ const info=run(async()=>{
   const acts=el('div','','acts'),p=el('button','Play album','main'),rm=el('button','Remove');
   p.onclick=()=>play(a); rm.onclick=()=>{shelf.splice(shelf.indexOf(a),1);set('shelf',shelf);draw()};
   acts.append(p,rm); back.replaceChildren(el('h2',a.name),el('p',a.by),acts,foot);
-  const list=cache[a.id]||=(await api('/albums/'+a.id)).tracks.items;
+  let list;
+  try{list=await tracksOf(a.id)}catch(e){
+    if(shown!==a.id) return;
+    shown='';const again=el('button','Try again');again.onclick=()=>info();
+    back.querySelectorAll('.oops').forEach(x=>x.remove());
+    const box=el('div','','oops');box.append(el('p','The song list could not load.','txt'),again);foot.before(box);return;
+  }
   if(shown!==a.id) return;
+  back.querySelector('.oops')?.remove();
   back.querySelectorAll('.t,.side').forEach(x=>x.remove());
   foot.before(...list.flatMap((t,i)=>{
     const b=el('button','','t'),sec=Math.floor(t.duration_ms/1000);
@@ -333,6 +378,7 @@ $('close').onclick=()=>$('dlg').close();
 $('scene').value=$('bg').className=get('scene','');
 $('scene').onchange=e=>{$('bg').className=e.target.value;set('scene',e.target.value)};
 addEventListener('resize',kick);
+addEventListener('online',()=>{if(!shown&&!$('app').hidden)info();window.pollNow?.()});
 $('dev').onchange=run(()=>useDevice($('dev').value));
 $('ref').onclick=devices;
 
@@ -343,6 +389,7 @@ $('open').addEventListener('click',()=>menu(false));
 const cv=$('fx'),cx=cv.getContext('2d'),dots=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),v:.3+Math.random()}));
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function fx(t){
+  if(document.body.classList.contains('sleek')) return;
   requestAnimationFrame(fx);
   const W=innerWidth,H=innerHeight;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
@@ -358,19 +405,20 @@ function fx(t){
 requestAnimationFrame(fx);
 
 (async()=>{
-  const code=new URLSearchParams(location.search).get('code');
+  const back=new URLSearchParams(location.search),code=back.get('code'),tell=t=>$('setup').querySelector('p').textContent=t;
+  if(back.get('error')){history.replaceState(0,'',redirect);tell('The sign-in was cancelled. Tap the button to try again.')}
   try{
     if(code){history.replaceState(0,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:get('ver','')})}
     if(get('tok2',null)){$('setup').hidden=true;$('app').hidden=false;draw();devices()}
-  }catch(e){alert(e.message)}
+  }catch(e){tell(e.message)}
 })();
 </script>
-<script src="extras.js?v=12"></script>
-<script src="sleek.js?v=10"></script>
-<script src="radio.js?v=5"></script>
-<script src="more.js?v=3"></script>
+<script src="extras.js?v=13"></script>
+<script src="sleek.js?v=11"></script>
+<script src="radio.js?v=6"></script>
+<script src="more.js?v=4"></script>
 <script src="month.js?v=3"></script>
-<script src="devices.js?v=3"></script>
+<script src="devices.js?v=4"></script>
 <script src="sync.js?v=1"></script>
 <script src="side.js?v=1"></script>
 <script src="swap.js?v=1"></script>

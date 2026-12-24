@@ -33,6 +33,15 @@ css.textContent=`#unzoom{position:fixed;left:0;top:0;z-index:30;background:#fff;
 .dvs{display:grid;gap:8px;margin-top:14px}.dvs button{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:center;text-align:left;padding:13px 14px;border-radius:16px;border:2px solid #0000;background:#7f7f7f1f;min-height:56px}
 .dvs b,.dvs small{display:block;line-height:1.25}.dvs small{opacity:.75}.dvs [aria-pressed=true]{border-color:var(--acc)}
 #where p{line-height:1.45}#where .go{display:block;text-align:center;text-decoration:none;padding:14px;border-radius:99px;background:var(--acc);color:var(--on);font-weight:600;margin:16px 0 8px}
+/* long names give way to the songs and covers */
+.al b,.al small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sleek .back:not(.lyr) h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none}
+.sleek #title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:.08em}
+.oops{padding:14px 0;text-align:center}.oops p{text-transform:none!important;letter-spacing:0!important;border:0!important;font-size:.95rem!important}
+.lyr .close{min-height:38px;padding:6px 14px}.sleek header a{display:flex;align-items:center;justify-content:center;min-height:40px}
+.walls #amb b,.walls #amb span,.walls #why{text-shadow:0 1px 3px #000,0 2px 22px #000,0 0 44px #000!important;opacity:1!important}
+.walls::after{display:none!important}.walls #amb::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-9vh;bottom:-20vh;background:linear-gradient(#0000,#000b 45%,#000d)}
+@media(orientation:portrait) and (max-height:700px){body.sleek[data-ledge=table]{--S:min(55vw,31vh)}}
 /* a phone held sideways: album on the left, player on the right */
 @media(orientation:landscape) and (max-height:500px){
 body.sleek{--S:min(55vh,35vw);--edge:max(12px,env(safe-area-inset-right));--mid:51vw}
@@ -55,9 +64,9 @@ body.sleek[data-ledge=table]{--S:min(41vh,28vw)}
 .sleek header{max-height:calc(100vh - 80px);overflow:auto;right:var(--edge)}
 #dj p{-webkit-line-clamp:1}
 .sleek:has(.flip.on) #recs{-webkit-mask:none!important;mask:none!important}.sleek .rec:not(.front-most){transition:opacity .3s}.sleek:has(.flip.on) .rec:not(.front-most){opacity:0!important}
-.sleek .flip.on .back.face{left:-16%;right:-16%;top:-11%;bottom:-13%;padding:9px 13px 0}
+.sleek .flip.on .back.face{left:-24%;right:-24%;top:-4%;bottom:-20%;padding:9px 13px 0}.sleek .back .acts{gap:5px;flex-wrap:nowrap}
 .sleek .back:not(.lyr) h2{font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sleek .back>p:not(.txt){margin:2px 0 6px;padding-bottom:5px;font-size:.62rem}
-.sleek .back .acts{margin-bottom:2px}.sleek .back .acts button,.sleek .back .foot button{padding:4px 9px;font-size:.74rem;white-space:nowrap}.sleek .back .foot{padding:5px 0}.sleek .back .foot small{display:none}
+.sleek .back .acts{margin-bottom:2px}.sleek .back .acts button,.sleek .back .foot button{padding:4px 8px;font-size:.72rem;white-space:nowrap}.sleek .back .foot{padding:5px 0}.sleek .back .foot small{display:none}
 .sleek .back .side{margin:4px 0 0;font-size:.85rem}.sleek .back .t{padding:3px 0;font-size:.84rem}.sleek .tr .q{height:26px}
 }`;
 document.head.append(css);

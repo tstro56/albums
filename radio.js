@@ -143,7 +143,7 @@ function talk(s){
   const why=s.by.length?(s.liked?'You liked them last time.':s.by.length>1?any(['Fans of '+and(s.by)+' keep landing here.','If '+and(s.by)+' had a mutual friend.','Because you play '+and(s.by)+'.']):any(['Because you play '+s.by[0]+'.','One step over from '+s.by[0]+'.','For the '+s.by[0]+' fan in you.'])):any(['A hand-picked one for your shelf.','Hand-picked, and worth a full listen.','Hand-picked. Give this one a minute.']);
   return{text:why,say:any(['This is '+s.name+', by '+s.artist+', '+when(s)+'. '+why,why+' Here is '+s.artist+', with '+s.name+'.','Up now, '+s.artist+'. The song is '+s.name+', '+when(s)+'. '+why])};
 }
-let ducked=null;
+let ducked=null,duckT=0;
 const voices=()=>window.speechSynthesis?.getVoices().filter(v=>/^en/i.test(v.lang))||[];
 voices();
 function speak(words){
@@ -154,7 +154,7 @@ function speak(words){
   const d=window.nowSt?.device,vol=ducked??d?.volume_percent;
   const up=()=>{if(ducked==null)return;const v=ducked;ducked=null;api('/me/player/volume?volume_percent='+v,{method:'PUT'}).catch(()=>{})};
   if(d?.supports_volume&&vol>15){ducked=vol;api('/me/player/volume?volume_percent='+Math.round(vol*.45),{method:'PUT'}).catch(()=>{})}
-  u.onend=u.onerror=up;setTimeout(up,14000);
+  u.onend=u.onerror=up;clearTimeout(duckT);duckT=setTimeout(up,14000);
   speechSynthesis.speak(u);
 }
 

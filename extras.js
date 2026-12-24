@@ -68,7 +68,7 @@ function colorOf(a,node){
   if(colors[a.id]){node.style.setProperty('--c',colors[a.id]);return}
   const i=new Image();i.crossOrigin='anonymous';
   i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(i,0,0,1,1);const p=x.getImageData(0,0,1,1).data;colors[a.id]=`rgb(${p[0]},${p[1]},${p[2]})`;node.style.setProperty('--c',colors[a.id])}catch{}};
-  i.src=a.img+'?c';
+  i.src=a.img?a.img+'?c':BLANK;
 }
 render=function(){
   const S=parseFloat(getComputedStyle(stage.querySelector('.rec')||stage).width);
@@ -87,13 +87,13 @@ render=function(){
 const baseDraw=draw;
 draw=function(){
   baseDraw();
-  [...$('recs').children].forEach((r,i)=>{const s=document.createElement('span');s.className='spine';s.textContent=shelf[i].name;r.append(s);colorOf(shelf[i],s)});
+  [...$('recs').children].forEach((r,i)=>{const s=document.createElement('span');s.className='spine';s.textContent=shelf[i].name;r.append(s);if(style==='spines')colorOf(shelf[i],s)});
   push();
 };
 const pick=document.createElement('select');
 pick.setAttribute('aria-label','Shelf style');
 pick.append(new Option('Flip through','flip'),new Option('Spines','spines'),new Option('Record crate','crate'));
-pick.value=style;pick.onchange=()=>{style=pick.value;set('style',style);kick()};
+pick.value=style;pick.onchange=()=>{style=pick.value;set('style',style);if(style==='spines')[...$('recs').children].forEach((r,i)=>colorOf(shelf[i],r.querySelector('.spine')));kick()};
 document.querySelector('header').append(pick);
 
 const icon=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
@@ -128,6 +128,28 @@ function jump(){
   if(i<0){if(st?.item)showGuest();return}
   go(i);
 }
+/* Podcasts and your own files have no album, so give them one the page can show */
+function norm(t){
+  if(!t) return t;
+  if(t.type==='episode'||t.show){
+    const by=[{name:t.show?.name||'Podcast'}],im=t.images?.length?t.images:t.show?.images||[];
+    return{...t,odd:'show',artists:by,album:{id:'show:'+(t.show?.id||t.uri),name:t.show?.name||'',artists:by,images:im.length?im:[{url:BLANK}]}};
+  }
+  const al=t.album||{},artists=t.artists?.length?t.artists:[{name:''}],images=al.images?.length?al.images:[{url:BLANK}];
+  if(t.id&&al.id) return images===al.images&&artists===t.artists?t:{...t,artists,album:{...al,images}};
+  return{...t,odd:'file',id:t.id||t.uri,artists,album:{...al,id:'file:'+(al.name||t.uri),name:al.name||t.name,artists:al.artists?.length?al.artists:artists,images}};
+}
+/* What you just pressed counts until Spotify has caught up */
+const wants={};
+const want=(k,v)=>wants[k]={v,till:Date.now()+3000};
+function settle(n){
+  if(!n) return n;
+  const w=(k,now)=>{const x=wants[k];if(!x)return now;if(Date.now()>x.till||x.v===now){delete wants[k];return now}return x.v};
+  n.is_playing=w('play',n.is_playing);n.shuffle_state=w('shuffle',n.shuffle_state);
+  if(n.device)n.device.volume_percent=w('vol',n.device.volume_percent);
+  if(wants.seek){if(Date.now()<wants.seek.till&&n.item?.id===st?.item?.id){n.progress_ms=at();stamp=Date.now()}else delete wants.seek}
+  return n;
+}
 /* Know the next few songs, and have their covers ready, before anyone taps Next */
 let ahead=[],trail=[],gone=new Set(),holdTo=0,skipN=0,peekT=0;
 const warm=t=>{const u=t?.album?.images?.[0]?.url;if(u)new Image().src=u};
@@ -135,8 +157,8 @@ async function peek(){
   const id=st?.item?.id,n=skipN;if(!id||document.hidden||$('app').hidden) return;
   try{
     const q=await api('/me/player/queue');
-    if(st?.item?.id!==id||n!==skipN||(q?.currently_playing?.id||id)!==id) return;
-    ahead=q?.queue||[];ahead.slice(0,3).forEach(warm);
+    if(st?.item?.id!==id||n!==skipN||(norm(q?.currently_playing)?.id||id)!==id) return;
+    ahead=(q?.queue||[]).map(norm);ahead.slice(0,3).forEach(warm);
   }catch{}
 }
 const peekSoon=window.peekSoon=ms=>{clearTimeout(peekT);peekT=setTimeout(peek,ms)};
@@ -153,13 +175,13 @@ async function poll(){
   if(busy||$('app').hidden||document.hidden) return;
   busy=true;
   try{
-    const began=Date.now(),n=await api('/me/player');
+    const began=Date.now(),n=await api('/me/player?additional_types=track,episode');if(n?.item)n.item=norm(n.item);
     /* right after a skip Spotify can still answer with the song that was skipped */
     if(Date.now()<holdTo&&(!n?.item||gone.has(n.item.id))) setTimeout(poll,350);
     else{
       const was=st?.item;holdTo=0;gone.clear();stamp=(began+Date.now())/2;
       if(was&&n?.item&&was.id!==n.item.id){trail.push(was);trail.splice(0,trail.length-30)}
-      apply(n,1);window.turnStop?.();
+      apply(settle(n),1);window.turnStop?.();
     }
   }catch(e){}
   busy=false;
@@ -178,17 +200,25 @@ async function skipSong(dir){
   if(n===skipN)setTimeout(poll,next?700:250);
 }
 window.skipSong=skipSong;
-const send=run(async(path,method='PUT')=>{await api('/me/player/'+path,{method});setTimeout(poll,600)});
+const send=(path,undo)=>run(async()=>{try{await api('/me/player/'+path,{method:'PUT'});setTimeout(poll,600)}catch(e){undo&&delete wants[undo];poll();throw e}})();
+function flipPlay(v){
+  st={...st,progress_ms:at(),is_playing:v};stamp=Date.now();window.nowSt=st;want('play',v);
+  playing=v?st.item?.album?.id||'':'';mark();paint();
+}
 $('pp').onclick=$('mini').onclick=()=>{
-  if(st?.is_playing) send('pause');
-  else if(st?.item) run(async()=>{const on=await pickDevice();if(on)await api('/me/player/play?device_id='+on.id,{method:'PUT'});setTimeout(poll,600)})();
+  if(st?.is_playing){flipPlay(false);send('pause','play')}
+  else if(st?.item) run(async()=>{
+    flipPlay(true);
+    try{const on=await pickDevice();if(!on)throw 0;want('play',true);await api('/me/player/play?device_id='+on.id,{method:'PUT'});setTimeout(poll,600)}
+    catch(e){delete wants.play;poll();if(e)throw e}
+  })();
   else if(shelf[target]) play(shelf[target]);
 };
 $('prev').onclick=run(()=>skipSong(-1));
 $('next').onclick=run(()=>skipSong(1));
-$('shuf').onclick=()=>send('shuffle?state='+!st?.shuffle_state);
-$('seek').onchange=e=>{st.progress_ms=+e.target.value;stamp=Date.now();send('seek?position_ms='+Math.round(e.target.value));e.target.blur()};
-$('vol').onchange=e=>{send('volume?volume_percent='+e.target.value);e.target.blur()};
+$('shuf').onclick=()=>{const v=!st?.shuffle_state;if(st){st.shuffle_state=v;want('shuffle',v);paint()}send('shuffle?state='+v,'shuffle')};
+$('seek').onchange=e=>{const v=Math.round(e.target.value);e.target.blur();if(!st?.item)return;st.progress_ms=v;stamp=Date.now();want('seek',v);wants.seek.till=Date.now()+1500;send('seek?position_ms='+v,'seek')};
+$('vol').onchange=e=>{const v=+e.target.value;e.target.blur();if(st?.device)st.device.volume_percent=v;want('vol',v);send('volume?volume_percent='+v,'vol')};
 $('jump').onclick=jump;
 $('rnd').onclick=()=>{
   if(shelf.length<2) return;
@@ -221,7 +251,8 @@ function sleeve(){
 }
 async function findWords(t){
   if(words[t.id]) return words[t.id];
-  const res=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({track_name:t.name,artist_name:t.artists[0].name}));
+  if(t.odd==='show') return words[t.id]={timed:null,plain:''};
+  const res=await fetch('https://lrclib.net/api/search?'+new URLSearchParams({track_name:t.name,artist_name:t.artists[0].name}),{signal:limit(15000)});
   const all=await res.json(),near=x=>Math.abs(x.duration-t.duration_ms/1000)<4;
   const hit=all.find(x=>x.syncedLyrics&&near(x))||all.find(x=>x.plainLyrics&&near(x))||all.find(x=>x.plainLyrics);
   const timed=near(hit||{})&&hit.syncedLyrics?hit.syncedLyrics.split('\n').map(l=>l.match(/^\[(\d+):([\d.]+)\]\s*(.*)/)).filter(Boolean).map(m=>[m[1]*60000+m[2]*1000,m[3]||'♪']):null;
@@ -273,7 +304,7 @@ new MutationObserver(m=>{if(kara&&m.some(x=>x.target.classList?.contains('flip')
 let guest=null,seen=null,raf2=0;
 function watchGuest(){
   const t=st?.item,k=here();
-  $('add').hidden=!t||k>=0;
+  $('add').hidden=!t||k>=0||!!t.odd;
   if(guest&&(k>=0||guest.dataset.album!==t?.album.id))hideGuest();
   if(!t){seen=null;return}
   if(guest){guest.querySelector('header b').textContent=t.name;guest.querySelector('header span').textContent=t.artists.map(x=>x.name).join(', ')}
@@ -285,7 +316,7 @@ function watchGuest(){
 }
 function hideGuest(){if(!guest)return;cancelAnimationFrame(raf2);guest.remove();guest=null}
 function addPlaying(){
-  const t=st?.item;if(!t) return;
+  const t=st?.item;if(!t||t.odd) return;
   const a=slim(t.album);a.uri=t.uri;
   stopSinging();hideGuest();add(a);$('add').hidden=true;
   setTimeout(()=>go(shelf.findIndex(x=>x.id===a.id)),60);
@@ -296,7 +327,7 @@ function showGuest(){
   guest.innerHTML='<canvas></canvas><header><b></b><span></span></header><div class="lyr"></div><img class="cover" alt="Album cover" title="Flip over"><footer><button class="main">Add to shelf</button><button>Not now</button><button class="turn">Flip</button><button class="next">Change rider</button></footer>';
   guest.querySelector('b').textContent=st.item.name;
   guest.querySelector('header span').textContent=st.item.artists.map(x=>x.name).join(', ');
-  const [yes,no,turn,next]=guest.querySelectorAll('footer button');
+  const [yes,no,turn,next]=guest.querySelectorAll('footer button');yes.hidden=!!st.item.odd;
   turn.onclick=()=>guest.classList.toggle('back');
   next.onclick=()=>{const k=Object.keys(RIDERS);rider=k[(k.indexOf(rider)+1)%k.length]};
   const pickR=get('rider','mix');rider=RIDERS[pickR]?pickR:Object.keys(RIDERS)[Math.floor(Math.random()*4)];
@@ -359,6 +390,7 @@ function ride(cv){
     const R=RIDERS[rider],body={dirt:bike,road,surf,ski}[rider];
     raf2=requestAnimationFrame(frame);
     const dt=Math.min(3,(t-last)/16.7||1);last=t;
+    if(!cv.parentElement?.matches('.back,.singing')) return;
     const go_=st?.is_playing&&!still;
     amp+=((go_?34+10*Math.sin(t/470):8)-amp)*.05;
     if(go_){phase+=5*dt;wheel+=.28*dt}
@@ -398,39 +430,56 @@ function needSignIn(){
   document.querySelector('header').append(b);
   say('Open the ••• menu and sign in again to turn on syncing');
 }
-async function write(){
-  if(key()===saved) return;
-  const now=key(),list=shelf.slice(0,100);
-  for(const a of list) if(!a.uri) a.uri=(await api('/albums/'+a.id)).tracks.items[0].uri;
-  set('shelf',shelf);
-  if(!pid) pid=(await api('/me/playlists',{method:'POST',body:JSON.stringify({name:NAME,public:false,description:'Keeps the album shelf in step across devices. One song stands for each album.'})})).id;
-  await api('/playlists/'+pid+'/items',{method:'PUT',body:JSON.stringify({uris:list.map(a=>a.uri)})});
-  saved=now;
-}
-function push(){if(ready)queue=queue.then(write).catch(e=>say('Sync failed: '+e.message))}
-async function pull(){
-  for(let off=0;off<200&&!pid;off+=50){
-    const l=await api('/me/playlists?limit=50&offset='+off);
-    pid=l.items.find(p=>p?.name===NAME)?.id||null;
-    if(l.items.length<50) break;
+/* Local and saved shelf are compared with the last shelf both agreed on, so nothing added on either side gets lost */
+const MOST=1000,mineNow=new Map();let retry=0;
+const ids=l=>l.map(a=>a.id);
+async function readSaved(){
+  const found=new Map();
+  for(let off=0;off<MOST;off+=50){
+    const l=(await api('/playlists/'+pid+'/items?limit=50&offset='+off)).items;
+    l.forEach(x=>{const t=x.item||x.track;if(t?.album?.id&&!found.has(t.album.id))found.set(t.album.id,{...slim(t.album),uri:t.uri})});
+    if(l.length<50) break;
   }
-  if(pid){
-    const found=new Map();
-    for(const off of [0,50]){
-      const l=await api('/playlists/'+pid+'/items?limit=50&offset='+off);
-      l.items.forEach(x=>{const t=x.item||x.track;if(t?.album&&!found.has(t.album.id))found.set(t.album.id,{...slim(t.album),uri:t.uri})});
-      if(l.items.length<50) break;
-    }
-    const keep=shelf[target]?.id,was=key();
-    shelf=[...found.values()];set('shelf',shelf);saved=key();ready=true;
-    if(saved===was) return;
-    target=Math.max(0,shelf.findIndex(a=>a.id===keep));pos=target;draw();
-  }else if(shelf.length){ready=true;push()}
-  else ready=true;
+  return found;
+}
+function merge(there){
+  const old=get('shelfBase',null),here=new Set(ids(shelf)),base=new Set(old||(there.size?ids(shelf):[])),just=id=>Date.now()-(mineNow.get(id)||0)<9e4;
+  const added=shelf.filter(a=>!there.has(a.id)&&(!base.has(a.id)||just(a.id))),kept=[...there.values()].filter(a=>here.has(a.id)||!base.has(a.id));
+  if(!old||key()===old.join()) return[...kept,...added];
+  const keep=new Map([...kept,...added].map(a=>[a.id,a])),out=shelf.filter(a=>keep.has(a.id)).map(a=>keep.get(a.id)),has=new Set(ids(out));
+  return[...out,...kept.filter(a=>!has.has(a.id))];
+}
+async function step(){
+  if(!pid) for(let off=0;off<200&&!pid;off+=50){
+    const l=(await api('/me/playlists?limit=50&offset='+off)).items;
+    pid=l.find(p=>p?.name===NAME)?.id||null;
+    if(l.length<50) break;
+  }
+  const there=pid?await readSaved():new Map(),was=key(),keep=shelf[target]?.id,next=pid?merge(there):shelf.slice();
+  ready=true;
+  const now=ids(next).join();
+  if(now!==was){shelf=next;set('shelf',shelf);saved=now;target=Math.max(0,shelf.findIndex(a=>a.id===keep));pos=target;draw()}
+  if(now!==[...there.keys()].join()&&(pid||next.length)){
+    saved='';const list=next.slice(0,MOST);
+    for(const a of list) if(!a.uri){try{a.uri=(await tracksOf(a.id))[0]?.uri}catch(e){if(!/404|not found|invalid/i.test(e.message))throw e}}
+    set('shelf',shelf);
+    if(!pid) pid=(await api('/me/playlists',{method:'POST',body:JSON.stringify({name:NAME,public:false,description:'Keeps the album shelf in step across devices. One song stands for each album.'})})).id;
+    const u=list.map(a=>a.uri).filter(Boolean);
+    await api('/playlists/'+pid+'/items',{method:'PUT',body:JSON.stringify({uris:u.slice(0,100)})});
+    for(let i=100;i<u.length;i+=100)await api('/playlists/'+pid+'/items',{method:'POST',body:JSON.stringify({uris:u.slice(i,i+100)})});
+    clearTimeout(retry);retry=setTimeout(()=>sync(),5000);
+  }
+  saved=now;set('shelfBase',ids(next));
+}
+let known=new Set(ids(shelf));
+function push(){
+  const l=ids(shelf);if(ready)l.forEach(id=>{if(!known.has(id))mineNow.set(id,Date.now())});known=new Set(l);
+  if(ready)queue=queue.then(()=>key()===saved?0:step()).catch(e=>{clearTimeout(retry);retry=setTimeout(push,20000);say('Your shelf is not saved to Spotify yet. It will try again by itself.')});
 }
 async function sync(){
   if($('app').hidden) return;
-  try{await queue;await pull()}catch(e){if(/scope|permission|forbidden|403/i.test(e.message))needSignIn();else say('Sync failed: '+e.message)}
+  const job=queue.then(step);queue=job.catch(()=>{});
+  try{await job}catch(e){if(/scope|permission|forbidden|403/i.test(e.message))needSignIn();else{clearTimeout(retry);retry=setTimeout(sync,30000);if(!shelf.length)say('Your albums could not load yet. Trying again soon.')}}
 }
 window.shelfSync=sync;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(ready||!shelf.length))sync()});

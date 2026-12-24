@@ -10,7 +10,7 @@ document.head.append(mk('style',{textContent:`
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap');
 body.sleek{--S:min(66vw,43vh,480px);--ink:#fff8ee;--acc:#ffc46b;--on:#1d1206;--card:#1c120ddd;--line:#ffffff24;--sx:0px;--sy:0px;font-family:'Bricolage Grotesque',system-ui,sans-serif;background:#0d0a09;transition:color .8s}
 .sleek #photo,.sleek #glow,.sleek #fx,.sleek #scene,.sleek #niche{display:none}
-body.sleek #app{position:fixed;inset:0;height:auto;overflow:hidden;contain:layout paint}
+body.sleek #app{position:fixed;inset:0;height:auto;overflow:hidden;overflow:clip;contain:layout paint}
 #sky{position:fixed;inset:0;width:100%;height:100%}
 .sleek button,.sleek select,.sleek input{border-color:var(--line)}
 .sleek .main,.sleek #guest footer .main{background:var(--acc);border-color:var(--acc);color:var(--on)}
@@ -124,8 +124,7 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* ---------- moving background ---------- */
 const PHOTOS={room:'1696814543693-31fcf942ccb7',cafe:'1600093463592-8e36ae95ef56',rain:'1548232979-6c557ee14752'};
 const KIND={color:0,room:1,cafe:1,lake:2,rain:3};
-const sky=mk('canvas',{id:'sky'});$('bg').append(sky);
-const gl=sky.getContext('webgl',{antialias:false,alpha:false});
+let sky=null,gl=null;
 const FS=`precision highp float;
 uniform vec2 R,F,IA,IB;uniform float T,M,KA,KB,G,X,P,L;uniform vec3 C0,C1,C2,C3;uniform sampler2D A,B;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -181,18 +180,30 @@ const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]
 const toHsl=([r,g,b])=>{const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m;let H=0;if(d)H=M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;return[H*60,d?d/(1-Math.abs(2*l-1)):0,l]};
 const hsl=(H,s,l)=>{H=((H%360)+360)%360;const f=k=>{k=(k+H/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0),f(8),f(4)]};
 const rgb=c=>'rgb('+c.map(x=>Math.round(Math.max(0,Math.min(1,x))*255))+')';
-if(gl){try{
-  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
-  const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(p,0,'p');gl.vertexAttribPointer(gl.getAttribLocation(p,'p'),2,gl.FLOAT,false,0,0);
-  U1={};'R F IA IB T M KA KB G X P L C0 C1 C2 C3 A B'.split(' ').forEach(k=>U1[k]=gl.getUniformLocation(p,k));gl.uniform1i(U1.A,0);gl.uniform1i(U1.B,1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-}catch(e){console.warn('background',e.message);U1=null}}
-if(!U1) sky.remove();
-sky.addEventListener('webglcontextlost',()=>{U1=null;sky.remove()});
+function openSky(){
+  sky=mk('canvas',{id:'sky'});$('bg').append(sky);gl=sky.getContext('webgl',{antialias:false,alpha:false});tex={};
+  if(gl)try{
+    const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+    const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(p,0,'p');gl.vertexAttribPointer(gl.getAttribLocation(p,'p'),2,gl.FLOAT,false,0,0);
+    const u={};'R F IA IB T M KA KB G X P L C0 C1 C2 C3 A B'.split(' ').forEach(k=>u[k]=gl.getUniformLocation(p,k));gl.uniform1i(u.A,0);gl.uniform1i(u.B,1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);U1=u;
+  }catch(e){console.warn('background',e.message);U1=null}
+  if(!U1){sky.remove();return}
+  /* phones drop the drawing surface when memory is short: show plain colors, then open a new one */
+  const me=sky;me.addEventListener('webglcontextlost',()=>{
+    if(me!==sky||!U1) return;
+    U1=null;me.remove();recolor();losses++;
+    const back=()=>{if(document.hidden){setTimeout(back,1500);return}openSky();if(U1){$('bg').style.background='';mix=1;from=scene;firstPhoto()}else if(losses++<12)setTimeout(back,5000)};
+    if(losses<12)setTimeout(back,Math.min(30000,800*losses));
+  });
+}
+let losses=0;
+function firstPhoto(){if(PHOTOS[scene]){const want=scene;scene=from='color';load(want).then(()=>{if(scene==='color'&&get('bg2','color')===want){scene=want;mix=0}}).catch(()=>{setTimeout(()=>{if(get('bg2','color')===want&&scene==='color'){scene=want;firstPhoto()}},20000)})}}
+openSky();
 function load(k){
   if(!PHOTOS[k]||tex[k]) return tex[k]||Promise.resolve();
   return tex[k]=new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{
-    if(!U1) return ok();
+    if(!U1){delete tex[k];return ok()}
     const x=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,i);
     [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
     tex[k].t=x;tex[k].s=[i.width,i.height];ok()};i.onerror=()=>{delete tex[k];no(Error('That background could not load. Check your connection.'))};i.src=U+PHOTOS[k]+'?w=1600'+Q});
@@ -255,7 +266,7 @@ const shift={x:0,y:0};
 function layout(){
   const S=stage.querySelector('.rec')?.offsetWidth||320,wide=innerWidth>innerHeight*1.05&&innerHeight>500,table=ledge==='table';
   body.classList.toggle('tall',!wide);
-  shift.x=table&&wide?-innerWidth*.17:0;shift.y=table&&!wide?-S*.3:0;
+  shift.x=table&&wide?-innerWidth*.17:0;shift.y=table&&!wide?-Math.max(0,Math.min(S*.3,innerHeight<=innerWidth?S:stage.clientHeight/2-S*.57-74)):0;
   body.style.setProperty('--sx',shift.x+'px');body.style.setProperty('--sy',shift.y+'px');kick();
 }
 addEventListener('resize',layout);
@@ -268,10 +279,10 @@ function bounce(){
 }
 const before=render;
 render=function(){
-  const S=parseFloat(getComputedStyle(stage.querySelector('.rec')||stage).width),plain=get2('style')==='flip',table=ledge==='table'&&!body.classList.contains('tall');
+  const S=stage.querySelector('.rec')?.offsetWidth||parseFloat(getComputedStyle(stage).width),plain=get2('style')==='flip',table=ledge==='table'&&!body.classList.contains('tall');
   if(!plain) before();
   [...$('recs').children].forEach((el,i)=>{
-    const d=i-pos,A=Math.abs(d),up=hop(A)*S;
+    const d=i-pos,A=Math.abs(d);if(plain&&A>7&&el.hidden)return;const up=hop(A)*S;
     if(!plain){el.style.translate=up?'0 '+-up+'px':'';return}
     const a=Math.min(A,1),g=Math.sign(d),x=g*(a*S*.9+Math.max(0,A-1)*S*.52),arc=Math.sin(Math.min(1,a)*Math.PI)*S*.07;
     el.style.translate='';
@@ -284,17 +295,19 @@ let styleNow=get('style','flip');const get2=()=>styleNow;
 const drawn=draw;
 draw=function(){
   drawn();
-  [...$('recs').children].forEach((r,i)=>{const m=mk('span',{className:'mirror'});m.style.backgroundImage='url("'+shelf[i].img+'")';r.append(m)});
+  [...$('recs').children].forEach((r,i)=>{const m=mk('span',{className:'mirror'});m.style.backgroundImage='url("'+(shelf[i].img||BLANK)+'")';r.append(m)});
   layout();
 };
 
 /* ---------- top buttons and sheets ---------- */
 const sheets=[];
+/* panels wait off screen; nothing may scroll the page over to them */
+$('app').addEventListener('scroll',()=>{$('app').scrollLeft=$('app').scrollTop=0});stage.addEventListener('scroll',()=>{stage.scrollLeft=stage.scrollTop=0});
 function sheet(id,name){
   const box=mk('div'),s=mk('aside',{id,className:'sheet'},mk('div',{className:'hd'},mk('h2',{textContent:name}),mk('button',{textContent:'Close',onclick:()=>open(null)})),box);
-  s.setAttribute('aria-label',name);$('app').append(s);sheets.push(s);return[s,box];
+  s.setAttribute('aria-label',name);s.inert=true;$('app').append(s);sheets.push(s);return[s,box];
 }
-function open(s){sheets.forEach(x=>x.classList.toggle('open',x===s&&!x.classList.contains('open')));if(s)head.hidden=true}
+function open(s){sheets.forEach(x=>x.inert=!x.classList.toggle('open',x===s&&!x.classList.contains('open')));if(s)head.hidden=true}
 const top=(label,d,right,fn)=>{const b=mk('button',{className:'top',title:label,innerHTML:icon(d),onclick:fn});b.setAttribute('aria-label',label);b.style.right=right+'px';$('app').append(b)};
 stage.addEventListener('pointerdown',()=>open(null));
 $('more').addEventListener('click',()=>open(null));
@@ -331,7 +344,7 @@ top('Change the look','M12 3a9 9 0 1 0 0 18c1.7 0 2-1.200 1.500-2.300c-.700-1.70
 const [qS,qB]=sheet('queue','Up next');
 const qi=mk('input',{placeholder:'Find a song to add'}),qf=mk('form',{id:'qf'},qi,mk('button',{textContent:'Search'})),qr=mk('div'),ql=mk('div');
 qi.setAttribute('aria-label','Find a song to add');qB.append(qf,qr,ql);
-const song=(t,extra)=>{const i=new Image();i.src=(t.album?.images||t.images||[]).at(-1)?.url||'';i.alt='';return mk('div',{className:'sg'},i,mk('div',{},mk('b',{textContent:t.name}),mk('small',{textContent:(t.artists||[]).map(x=>x.name).join(', ')||t.show?.name||''})),extra||'')};
+const song=(t,extra)=>{const i=new Image();i.src=(t.album?.images?.length?t.album.images:t.images||[]).at(-1)?.url||BLANK;i.alt='';return mk('div',{className:'sg'},i,mk('div',{},mk('b',{textContent:t.name}),mk('small',{textContent:(t.artists||[]).map(x=>x.name).join(', ')||t.show?.name||''})),extra||'')};
 const enqueue=uri=>api('/me/player/queue?uri='+encodeURIComponent(uri),{method:'POST'});
 async function fillQueue(){
   try{
@@ -351,7 +364,7 @@ Object.assign($('art'),{tabIndex:0,title:'Go to this album',alt:'Go to the album
 new MutationObserver(()=>{
   $('recs').querySelectorAll('.back:not(.lyr)').forEach(b=>{
     const rec=b.closest('.rec'),a=shelf[[...$('recs').children].indexOf(rec)],acts=b.querySelector('.acts');if(!a) return;
-    if(acts&&!acts.querySelector('.qa')){const x=mk('button',{className:'qa',textContent:'Queue album'});x.onclick=run(async()=>{x.disabled=true;try{for(const t of cache[a.id]||[])await enqueue(t.uri);say('Queued '+a.name);setTimeout(()=>say(''),2500)}finally{x.disabled=false}});acts.children[0]?.after(x)}
+    if(acts&&!acts.querySelector('.qa')){const x=mk('button',{className:'qa',textContent:'Queue album'});x.onclick=run(async()=>{x.disabled=true;try{for(const t of await tracksOf(a.id))await enqueue(t.uri);say('Queued '+a.name);setTimeout(()=>say(''),2500)}finally{x.disabled=false}});acts.children[0]?.after(x)}
     b.querySelectorAll('.t').forEach((t,i)=>{
       if(t.parentElement.className==='tr') return;
       const w=mk('div',{className:'tr'}),p=mk('button',{className:'q',textContent:'+',title:'Add to queue'});p.setAttribute('aria-label','Add '+t.children[1].textContent+' to the queue');
@@ -410,10 +423,10 @@ grid.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- display mode ---------- */
 const amb=mk('div',{id:'amb'},mk('b'),mk('span'));$('app').append(amb);
-let lock=null,active=Date.now(),full=false;
+let lock=null,asking=0,active=Date.now(),full=false;
 async function wake(){
   const want=!document.hidden&&(body.classList.contains('listen')||(auto.checked&&!!playing));
-  try{if(want&&!lock){lock=await navigator.wakeLock?.request('screen');lock?.addEventListener('release',()=>lock=null)}else if(!want&&lock){const l=lock;lock=null;await l.release()}}catch{lock=null}
+  try{if(want&&!lock){if(!navigator.wakeLock||Date.now()<asking)return;asking=Date.now()+30000;lock=await navigator.wakeLock.request('screen');asking=0;lock?.addEventListener('release',()=>lock=null)}else if(!want&&lock){const l=lock;lock=null;await l.release()}}catch{lock=null}
 }
 function listen(v,big){
   if(v===body.classList.contains('listen')) return;
@@ -453,7 +466,7 @@ setInterval(()=>{
   wake();
   if(auto.checked&&playing&&Date.now()-active>60000&&!document.querySelector('dialog[open],.sheet.open,.flip.on')&&!body.classList.contains('listen'))listen(true,false);
 },300);
-if(PHOTOS[scene]){const want=scene;scene=from='color';load(want).then(()=>{scene=want;mix=0}).catch(()=>{})}
+firstPhoto();
 window.shelfUI={mk,icon,sheet,open,lookB,sample,toHsl,hsl,rgb,lum,silk:on=>{const v=on?'color':get('bg2','color');if(v!==scene&&v in KIND){from=scene;scene=v;mix=0}}};
 draw();
 })();

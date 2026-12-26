@@ -6,7 +6,7 @@ const max=()=>Math.max(0,shelf.length-1),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)
 let id=null,w=9,flung=null,prev=0,ticked=0,held=false;
 
 /* The record stays under the finger: one album per width that a neighbour really travels. */
-const step=()=>(stage.querySelector('.rec')?.offsetWidth||300)*(get('style','flip')==='flip'?.8:.62);
+const step=()=>recSize()*(get('style','flip')==='flip'?.8:.62);
 /* A light catch as each record passes the middle, and stretch past either end. */
 const TAU=Math.PI*2,feel=r=>r-GRIP*Math.sin(TAU*r)/TAU;
 const unfeel=p=>{let r=p;for(let k=0;k<6;k++)r-=(feel(r)-p)/(1-GRIP*Math.cos(TAU*r));return r};

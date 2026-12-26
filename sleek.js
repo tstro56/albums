@@ -309,7 +309,7 @@ const lab=mk('div',{className:'lab'}),vin=mk('div',{className:'vin'},lab),arm=mk
 stage.append(deck);
 const shift={x:0,y:0};
 function layout(){
-  const S=stage.querySelector('.rec')?.offsetWidth||320,wide=innerWidth>innerHeight*1.05&&innerHeight>500,table=ledge==='table';
+  const S=recSize(),wide=innerWidth>innerHeight*1.05&&innerHeight>500,table=ledge==='table';
   body.classList.toggle('tall',!wide);
   shift.x=table&&wide?-innerWidth*.17:0;shift.y=table&&!wide?-Math.max(0,Math.min(S*.3,innerHeight<=innerWidth?S:stage.clientHeight/2-S*.57-(body.classList.contains('manyshelves')?120:74))):0;
   body.style.setProperty('--sx',shift.x+'px');body.style.setProperty('--sy',shift.y+'px');kick();
@@ -325,7 +325,7 @@ function bounce(){
 }
 const before=render;
 render=function(){
-  const S=stage.querySelector('.rec')?.offsetWidth||parseFloat(getComputedStyle(stage).width),plain=get2('style')==='flip',table=ledge==='table'&&!body.classList.contains('tall');
+  const S=recSize(),plain=get2('style')==='flip',table=ledge==='table'&&!body.classList.contains('tall');
   if(!plain) before();
   [...$('recs').children].forEach((el,i)=>{
     const d=i-pos,A=Math.abs(d);if(plain&&A>7&&el.hidden)return;const up=hop(A)*S;

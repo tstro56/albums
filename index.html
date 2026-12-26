@@ -275,7 +275,12 @@ function tick(){
   o.type='triangle';o.frequency.value=170;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
   o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06);
 }
-let raf=0;
+let raf=0,recW=0;
+/* the width of an album, from one that is on screen: far ones are switched off and measure as nothing */
+function recSize(){
+  const l=$('recs').children,near=l[Math.max(0,Math.min(l.length-1,Math.round(pos)))],w=near?.offsetWidth||l[target]?.offsetWidth||(near&&parseFloat(getComputedStyle(near).width))||0;
+  return recW=w||recW||300;
+}
 function frame(){
   raf=0;
   if(!drag){vel=(vel+(target-pos)*.11)*.68;pos+=vel}
@@ -343,7 +348,7 @@ const info=run(async()=>{
   }));
 });
 function flip(){const r=$('recs').children[target];if(r){info();r.querySelector('.flip').classList.toggle('on')}}
-const unit=()=>(stage.querySelector('.rec')?.offsetWidth||300)*.45;
+const unit=()=>recSize()*.45;
 stage.onpointerdown=e=>{
   if(e.button||e.target.closest('.back')) return;
   ac||=new (window.AudioContext||window.webkitAudioContext)();ac.resume();
@@ -421,7 +426,7 @@ requestAnimationFrame(fx);
 })();
 </script>
 <script src="extras.js?v=15"></script>
-<script src="sleek.js?v=15"></script>
+<script src="sleek.js?v=16"></script>
 <script src="radio.js?v=7"></script>
 <script src="more.js?v=4"></script>
 <script src="month.js?v=3"></script>
@@ -430,8 +435,8 @@ requestAnimationFrame(fx);
 <script src="side.js?v=2"></script>
 <script src="swap.js?v=1"></script>
 <script src="nice.js?v=2"></script>
-<script src="vivid.js?v=1"></script>
+<script src="vivid.js?v=2"></script>
 <script src="shelves.js?v=2"></script>
-<script src="touch.js?v=1"></script>
+<script src="touch.js?v=2"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@ function rise(){
   body.classList.remove('asleep');
   const plank=$('plank'),lit=getComputedStyle(plank).opacity;
   show(plank,[{opacity:0,filter:'brightness(.2)'},{opacity:lit,filter:'brightness(1.9)',offset:.6},{opacity:lit,filter:'none'}],{duration:900,easing:'ease-out'});
-  const S=recs.firstElementChild?.offsetWidth||300;
+  const S=recSize();
   [...recs.children].filter(e=>!e.hidden).forEach(e=>{const i=[...recs.children].indexOf(e),d=Math.abs(i-target);
     e.animate([{translate:innerWidth*.75+S+'px 0px',rotate:'9deg'},{translate:'0px 0px',rotate:'0deg'}],{duration:900,delay:380+Math.min(d,6)*95,easing:'cubic-bezier(.16,1.08,.32,1)',fill:'backwards'})});
   for(const [e,t] of [[$('cap'),1050],[$('more'),1150],...[...document.querySelectorAll('.top')].map(x=>[x,1150]),[$('bar'),900],[$('guest'),700],[$('deck'),700]])if(e&&getComputedStyle(e).opacity>0)show(e,[{opacity:0},{opacity:getComputedStyle(e).opacity}],{duration:600,delay:t});

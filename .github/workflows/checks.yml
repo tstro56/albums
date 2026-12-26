@@ -1,0 +1,61 @@
+name: Checks
+on:
+  push:
+    branches: [check, main]
+permissions:
+  contents: write
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: chrome-1, engine: chromium, kind: full homescreen looks}
+          - {name: chrome-2, engine: chromium, kind: full connection features}
+          - {name: chrome-3, engine: chromium, kind: full shelves volume}
+          - {name: chrome-4, engine: chromium, kind: full neighbors}
+          - {name: chrome-5, engine: chromium, kind: full fingers sleep}
+          - {name: chrome-6, engine: chromium, kind: full design random_taps}
+          - {name: safari, engine: webkit, kind: safari}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install playwright==1.63.0 pillow
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Check everything
+        env:
+          ENGINE: ${{ matrix.engine }}
+          SLOW: '1.5'
+          WORKERS: '2'
+          LIVE: ${{ github.ref_name == 'main' && github.event.before || 'origin/main' }}
+        run: |
+          set -o pipefail
+          python -u checks/run.py ${{ matrix.kind }} 2>&1 | tee report-${{ matrix.name }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ matrix.name }}
+          path: |
+            report-${{ matrix.name }}.txt
+            checks/out/looks_*.png
+  report:
+    needs: test
+    if: always() && github.ref_name == 'check'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: reports}
+      - name: Leave the report where the next chat can read it
+        run: |
+          cat reports/*/report-*.txt > /tmp/report.txt
+          git config user.name checks; git config user.email checks@users.noreply.github.com
+          git checkout --orphan check-report; git rm -rfq --cached . ; cp /tmp/report.txt report.txt
+          git add -f report.txt; git commit -qm "Report for $GITHUB_SHA"; git push -qf origin check-report

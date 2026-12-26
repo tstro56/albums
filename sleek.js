@@ -55,7 +55,7 @@ body.sleek #app{position:fixed;inset:0;height:auto;overflow:hidden;overflow:clip
 [data-ledge=table] #plank{height:100vh;background:linear-gradient(#ffe6c066 0,#0000 5px,#0005 40px,#000b 60%),${WOOD} center top/cover;box-shadow:0 -10px 40px #0007}
 .mirror{display:none;position:absolute;left:0;right:0;top:calc(100% + 13px);height:42%;transform:scaleY(-1);background-size:100% auto;background-position:bottom;opacity:.42;-webkit-mask:linear-gradient(#0000 20%,#000);mask:linear-gradient(#0000 20%,#000)}
 [data-ledge=glass] .mirror{display:block}[data-ledge=glass] .rec:has(.flip.on) .mirror,[data-ledge=glass] .as-spine .mirror{display:none}
-[data-ledge=float] .rec::after{content:"";position:absolute;left:8%;right:8%;top:107%;height:9%;background:radial-gradient(closest-side,#000b,#0000)}
+[data-ledge=float] .rec::after{content:"";pointer-events:none;position:absolute;left:8%;right:8%;top:107%;height:9%;background:radial-gradient(closest-side,#000b,#0000)}
 [data-ledge=float] .rec{animation:bob 5s ease-in-out infinite alternate}[data-ledge=float] .rec:has(.flip.on){animation:none!important;translate:0 0}[data-ledge=float] .rec:has(.flip.on)::after{opacity:0;transition:none}[data-ledge=float] .rec::after{transition:opacity .3s .45s}[data-ledge=float] .rec:nth-child(2n){animation-duration:6.3s;animation-delay:-2s}
 @keyframes bob{from{translate:0 4px}to{translate:0 -10px}}
 #deck{position:absolute;width:calc(var(--S)*1.3);aspect-ratio:1.28;left:calc(50% + 21vw);top:calc(50% + var(--S)*.5);transform:translate(-50%,-62%) perspective(1100px) rotateX(46deg);opacity:0;visibility:hidden;translate:60vw 0;transition:translate .9s cubic-bezier(.2,1.1,.4,1),opacity .4s,visibility .9s;pointer-events:none}
@@ -455,10 +455,13 @@ function lift(e,x){
   grid.append(c);x.classList.add('gone');held={x,c,x0:e.clientX,y0:e.clientY,cx:e.clientX,cy:e.clientY};navigator.vibrate?.(15);requestAnimationFrame(edge);
 }
 /* near the top or bottom the list keeps moving while the finger rests there */
-function edge(){
-  if(!held) return;
+let edgeAt=0,part=0;
+function edge(now){
+  if(!held){edgeAt=part=0;return}
+  /* measured by time, so a busy tablet scrolls as fast as a quick one */
+  const beat=edgeAt?Math.min(6,(now-edgeAt)/16.7):1;edgeAt=now;
   const y=held.cy,v=y<100?-(100-y)/7:y>innerHeight-100?(y-innerHeight+100)/7:0;
-  if(v){const t=grid.scrollTop;grid.scrollTop+=v;if(grid.scrollTop!==t)around(held.cx,held.cy)}
+  if(v){const t=grid.scrollTop;part+=v*beat;const go_=Math.trunc(part);part-=go_;grid.scrollTop+=go_;if(grid.scrollTop!==t)around(held.cx,held.cy)}
   requestAnimationFrame(edge);
 }
 let press=null;

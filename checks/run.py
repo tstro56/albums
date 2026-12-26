@@ -7,8 +7,8 @@ import subprocess,sys,os,re,time,glob,html.parser
 from concurrent.futures import ThreadPoolExecutor
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.environ.get('SITE',os.path.dirname(HERE))
 QUICK=[['homescreen'],['looks','tablet,iphone,small'],['looks','tabletup,iphoneside,desktop']]
-FULL=QUICK+[['connection'],['features'],['shelves'],['neighbors'],['fingers'],['volume'],['sleep'],['design'],['random_taps','71','40','tablet,iphone','SHELVES'],['random_taps','72','40','iphoneside,desktop','SHELVES']]
-SAFARI=[['homescreen'],['looks','iphone,small'],['looks','iphoneside'],['design','iphone,iphoneside']]
+FULL=QUICK+[['connection'],['features'],['shelves'],['neighbors'],['fingers'],['volume'],['sleep'],['design'],['life','iphone,tablet'],['life','iphoneside,small,desktop'],['slowstart'],['offline'],['random_taps','71','40','tablet,iphone','SHELVES'],['random_taps','72','40','iphoneside,desktop','SHELVES']]
+SAFARI=[['homescreen'],['looks','iphone,small'],['looks','iphoneside'],['design','iphone,iphoneside'],['life','iphone'],['life','iphoneside']]
 WRONG=re.compile(r'^\s*(BAD|BUG|FAIL)\b|Traceback|MOCK |problems: [1-9]',re.M)
 
 def files():
@@ -17,7 +17,7 @@ def files():
     for f in glob.glob(ROOT+'/*.js'):
         r=subprocess.run(['node','--check',f],capture_output=True,text=True)
         if r.returncode: bad.append(os.path.basename(f)+' has a typing mistake: '+r.stderr.strip()[:200])
-        if os.path.basename(f) not in [u[0] for u in used]: bad.append(os.path.basename(f)+' is never loaded')
+        if os.path.basename(f) not in [u[0] for u in used]+['sw.js']: bad.append(os.path.basename(f)+' is never loaded')
     for f,_ in used:
         if not os.path.exists(ROOT+'/'+f): bad.append(f+' is loaded but missing')
     git=lambda *a:subprocess.run(['git','-C',ROOT,*a],capture_output=True,text=True)

@@ -21,6 +21,7 @@ jobs:
           - {name: chrome-4, engine: chromium, kind: full neighbors}
           - {name: chrome-5, engine: chromium, kind: full fingers sleep}
           - {name: chrome-6, engine: chromium, kind: full design random_taps}
+          - {name: chrome-7, engine: chromium, kind: full life slowstart offline}
           - {name: safari, engine: webkit, kind: safari}
     steps:
       - uses: actions/checkout@v4

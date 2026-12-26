@@ -94,7 +94,7 @@ class Spot:
     def byuri(s,u): a,b=re.match(r'spotify:track:t(\d+)_(\d+)',u).groups();return s.track(int(a),int(b))
 async def page(b,spot,dev='tablet',root=ROOT,shelf=None,store={},scale=1,ctx=None,wait=2500):
     root=root.rstrip('/')+'/'
-    ctx=ctx or await b.new_context(**DEV[dev],device_scale_factor=scale);pg=await ctx.new_page();pg.errs=[]
+    ctx=ctx or await b.new_context(**DEV[dev],device_scale_factor=scale,service_workers='block');pg=await ctx.new_page();pg.errs=[]
     # a slow machine gets longer to settle; the short waits inside a finger movement stay as they are
     if SLOW!=1:
         real=pg.wait_for_timeout

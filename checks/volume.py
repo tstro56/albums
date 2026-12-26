@@ -37,7 +37,7 @@ async def main():
       await drag(X,Y,-H0*.2);await W(500);ok('press and slide in one go',abs(s.vol-80)<=5 and await J(O),s.vol)
       g0=await J('target');await pg.touchscreen.tap(w/2 if d!='iphoneside' else 200,r[1]-(8 if d=='iphoneside' else 200)) ;await W(300);ok('tap elsewhere closes it',not await J(O))
       await drag(X,Y,-400);await W(500);ok('stops at 100',s.vol==100,s.vol);await drag(X,Y,300);await W(500);ok('stops at 0',s.vol==0,s.vol)
-      await W(4000);s.lock=True;await W(3800);await pg.touchscreen.tap(X,Y);await W(400);ok('fixed-volume device is explained',not await J(O) and 'volume buttons' in await J("$('msg').textContent"),await J("$('msg').textContent"))
+      await W(4000);s.lock=True;await W(3800);await pg.touchscreen.tap(X,Y);await W(400);ok('no volume button where it cannot work',not await J("$('vb').getClientRects().length"))
       im=Image.open(io.BytesIO(await pg.screenshot())).convert('RGB');im.thumbnail((620,560));
       if d in('iphone',):shots.append(im)
       e=[x for x in pg.errs if 'vibr' not in x];ok('no errors',not e,e[:3]);await pg.context.close()

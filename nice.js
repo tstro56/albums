@@ -59,16 +59,25 @@ setInterval(()=>{if(!app.hidden&&!document.hidden)markSong()},350);
 const bin=document.createElement('div'),what=document.createElement('span'),undo=document.createElement('button');
 bin.id='undo';bin.hidden=true;bin.setAttribute('role','status');undo.textContent='Undo';bin.append(what,undo);app.append(bin);
 let gone=[],binT=0;
-const shut=()=>{clearTimeout(binT);bin.hidden=true;gone=[]};
+let back=null;
+const shut=()=>{clearTimeout(binT);bin.hidden=true;gone=[];back=null;if(bin.parentElement!==app)app.append(bin)};
 function seat(){
   const b=bar.getBoundingClientRect(),rb=$('rb'),r=rb?.offsetWidth?rb.getBoundingClientRect().top:b.top;
   bin.style.maxWidth=Math.min(440,Math.max(240,b.width||440))+'px';bin.style.bottom=innerHeight-Math.min(b.top,r)+12+'px';bin.style.left=(b.width?b.left+b.width/2:innerWidth/2)+'px';
 }
+/* undo for anything else, such as moving an album */
+window.offerBack=(text,f)=>{
+  shut();back=f;what.textContent=text;const g=$('grid');if(g?.open)g.append(bin);
+  bin.hidden=false;seat();clearTimeout(binT);binT=setTimeout(shut,10000);
+};
+$('grid')?.addEventListener('close',()=>{if(bin.parentElement!==app){app.append(bin);if(!bin.hidden)seat()}});
 window.offerUndo=(a,at)=>{
+  if(back)shut();
   gone.push([a,at]);what.textContent=gone.length>1?'Removed '+gone.length+' albums':'Removed '+a.name;
   bin.hidden=false;seat();clearTimeout(binT);binT=setTimeout(shut,10000);
 };
 undo.onclick=()=>{
+  if(back){const f=back;shut();f();return}
   const l=gone.slice().reverse();shut();let to=null;
   l.forEach(([a,at])=>{if(!shelf.some(x=>x.id===a.id)){shelf.splice(Math.min(at,shelf.length),0,a);to=a.id}});
   if(!to) return;

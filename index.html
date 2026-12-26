@@ -159,7 +159,13 @@ async function api(path,opt={},again){
   catch{throw Error(navigator.onLine===false?'You are offline. Check your Wi-Fi.':'Could not reach Spotify. Check your connection.')}
   if(r.status===401&&!again){await renew(t.a);return api(path,opt,true)}
   if(r.status===429)restTill=Date.now()+(+r.headers.get('Retry-After')||5)*1000;
-  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(/no active device|device not found/i.test(e.error?.message)?NOWHERE:e.error?.message||(r.status>499?'Spotify is having trouble. Try again in a moment.':'Spotify error '+r.status))}
+  if(!r.ok){const e=await r.json().catch(()=>({}));
+    /* the device fell asleep between looking and playing: offer the others, or wait for it, and carry on */
+    if(/no active device|device not found/i.test(e.error?.message)&&opt.body&&!opt.asked&&window.askDevice&&/^\/me\/player\/play\?device_id=/.test(path)){
+      const id=path.split('device_id=')[1],d=await window.askDevice(deviceList.find(x=>x.id===id)||window.nowSt?.device,true);if(!d)throw Error('');
+      return api('/me/player/play?device_id='+d.id,{...opt,asked:true});
+    }
+    throw Error(/no active device|device not found/i.test(e.error?.message)?NOWHERE:e.error?.message||(r.status>499?'Spotify is having trouble. Try again in a moment.':'Spotify error '+r.status))}
   if(opt.method&&/player\/(queue|shuffle|play)/.test(path))window.peekSoon?.(1500);
   const x=await r.text(); try{return JSON.parse(x)}catch{return null}
 }
@@ -174,7 +180,7 @@ const run=f=>async(...a)=>{try{say('');await f(...a)}catch(e){say(e.message)}};
 
 /* Which device to play on: your pick, then whatever is playing, then your last choice here, then this kind of device. */
 const KIND=/iPhone|iPod|Android.*Mobile/.test(navigator.userAgent)?'Smartphone':/iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&!/Windows/.test(navigator.userAgent))?'Tablet':'Computer';
-const NOWHERE='Spotify is not open on any device. Open it, play a second of anything, then come back.';
+const NOWHERE='Spotify is asleep on all your devices. Open the Spotify app, then try again.';
 let deviceList=[],picked='',pickedAt=0,sure=true;
 async function findDevices(){
   const [d,p]=await Promise.all([api('/me/player/devices'),api('/me/player').catch(()=>null)]);
@@ -431,21 +437,22 @@ requestAnimationFrame(fx);
   }catch(e){tell(e.message)}
 })();
 </script>
-<script src="extras.js?v=17"></script>
-<script src="sleek.js?v=20"></script>
+<script src="extras.js?v=18"></script>
+<script src="sleek.js?v=21"></script>
 <script src="radio.js?v=7"></script>
 <script src="more.js?v=5"></script>
 <script src="month.js?v=3"></script>
-<script src="devices.js?v=6"></script>
+<script src="devices.js?v=7"></script>
 <script src="sync.js?v=2"></script>
 <script src="side.js?v=2"></script>
 <script src="swap.js?v=1"></script>
-<script src="nice.js?v=3"></script>
+<script src="nice.js?v=4"></script>
 <script src="vivid.js?v=2"></script>
 <script src="shelves.js?v=3"></script>
 <script src="feel.js?v=5"></script>
 <script src="vol.js?v=1"></script>
 <script src="polish.js?v=1"></script>
+<script src="life.js?v=1"></script>
 <script src="touch.js?v=3"></script>
 </body>
 </html>

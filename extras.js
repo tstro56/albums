@@ -107,7 +107,12 @@ $('fold').onclick=()=>fold(!bar.classList.contains('min'));
 fold(get('barmin',false));
 let st=null,stamp=0,busy=false,kara=false;
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
-const at=()=>st?.item?Math.min(st.item.duration_ms,st.progress_ms+(st.is_playing?Date.now()-stamp:0)):0;
+let lost=false,misses=0;
+const at=()=>st?.item?Math.min(st.item.duration_ms,st.progress_ms+(st.is_playing&&!lost?Date.now()-stamp:0)):0;
+window.songAt=at;
+/* no connection: stop the clock, because nobody knows what is playing now */
+function cut(v){if(lost===v)return;if(v&&st?.item){st.progress_ms=at();stamp=Date.now()}lost=v;document.body.classList.toggle('lost',v)}
+addEventListener('offline',()=>cut(true));
 function paint(){
   const t=st?.item;
   $('now').children[0].textContent=t?t.name:'Nothing playing';
@@ -169,7 +174,7 @@ function apply(n,dir){
   st=n;window.nowSt=st;window.pollNow=poll;
   playing=st?.is_playing?st.item?.album?.id||'':'';
   const land=moved?window.turnTo?.(was,st?.item,dir,kara):null;
-  mark();paint();watchGuest();land?.();
+  window.onSong?.();mark();paint();watchGuest();land?.();
   if(moved){if(kara)sing();peekSoon(1200)}
 }
 /* Spotify answers with nothing once a paused device has gone quiet. Keep the song, the place in it and what comes next, so Play can carry on. */
@@ -200,7 +205,7 @@ async function revive(item,pos,on){
   if(pos>item.duration_ms-3000)pos=0;
   const put=b=>api('/me/player/play?device_id='+on.id,{method:'PUT',body:JSON.stringify({...b,position_ms:Math.floor(pos)})});
   const songs=()=>put({uris:[item.uri,...ahead.map(t=>t.uri).filter(u=>u&&u!==item.uri&&!/:local:/.test(u))].slice(0,50)}),list=from.context?.uri;
-  if(list&&/:(album|playlist|show):/.test(list)) await put({context_uri:list,offset:{uri:item.uri}}).catch(e=>{if(e.message===NOWHERE)throw e;return songs()});
+  if(list&&/:(album|playlist|show):/.test(list)) await put({context_uri:list,offset:{uri:item.uri}}).catch(e=>{if(!e.message||e.message===NOWHERE)throw e;return songs()});
   else await songs();
   stamp=Date.now();want('play',true);wants.play.till=Date.now()+7000;nulls=0;
   apply({...from,item,progress_ms:pos,is_playing:true,asleep:false,device:{...was,...on}},1);
@@ -211,7 +216,7 @@ async function poll(){
   if(busy||$('app').hidden||document.hidden) return;
   busy=true;
   try{
-    const began=Date.now(),n=await api('/me/player?additional_types=track,episode');if(n?.item)n.item=norm(n.item);
+    const began=Date.now(),n=await api('/me/player?additional_types=track,episode');misses=0;cut(false);if(n?.item)n.item=norm(n.item);
     /* right after a skip Spotify can still answer with the song that was skipped */
     if(Date.now()<holdTo&&(!n?.item||gone.has(n.item.id))) setTimeout(poll,350);
     else{
@@ -221,7 +226,7 @@ async function poll(){
       if(was&&n?.item&&was.id!==n.item.id){trail.push(was);trail.splice(0,trail.length-30)}
       apply(settle(n),1);window.turnStop?.();if(st?.item)jot();
     }
-  }catch(e){}
+  }catch(e){if(/offline|reach Spotify/.test(e.message)&&(navigator.onLine===false||++misses>1))cut(true)}
   busy=false;
 }
 async function skipSong(dir){
@@ -462,7 +467,8 @@ function ride(cv){
   raf2=requestAnimationFrame(frame);
 }
 $('add').onclick=addPlaying;$('add').hidden=true;
-['pointerdown','wheel','keydown'].forEach(e=>stage.addEventListener(e,()=>{window.touched=Date.now();if(guest){if(kara)stopSinging();hideGuest()}},{passive:true}));
+['pointerdown','wheel','keydown'].forEach(e=>stage.addEventListener(e,()=>{window.touched=Date.now();if(guest&&!document.body.classList.contains('gx')){if(kara)stopSinging();hideGuest()}},{passive:true}));
+window.dropGuest=()=>{if(kara)stopSinging();hideGuest()};
 
 /* the shelf on show is saved in its own playlist; more shelves get the same name with their own after a colon */
 const NAME='My albums shelf',ABOUT='Keeps the album shelf in step across devices. One song stands for each album.';

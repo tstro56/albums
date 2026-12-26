@@ -158,6 +158,8 @@ async function party(albums){
     const left=crates.filter(c=>c.l.length);if(!left.length) break;
     let from_=left.filter(c=>c!==before&&c.by!==before?.by);if(!from_.length)from_=left.filter(c=>c!==before);if(!from_.length)from_=left;
     let r=Math.random()*from_.reduce((s,c)=>s+c.l.length,0),c=from_[0];for(const x of from_){r-=x.l.length;if(r<=0){c=x;break}}
+    /* when one record holds half of what is left, it has to go now or it would pile up at the end */
+    const total=Math.min(100-out.length,left.reduce((s,x)=>s+x.l.length,0)),big=left.reduce((m,x)=>x.l.length>m.l.length?x:m);if(big!==before&&big.l.length*2>=total)c=big;
     out.push(c.l.pop());before=c;
   }
   window.shelfRadio?.stop();window.touched=0;

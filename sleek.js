@@ -311,10 +311,11 @@ const shift={x:0,y:0};
 function layout(){
   const S=stage.querySelector('.rec')?.offsetWidth||320,wide=innerWidth>innerHeight*1.05&&innerHeight>500,table=ledge==='table';
   body.classList.toggle('tall',!wide);
-  shift.x=table&&wide?-innerWidth*.17:0;shift.y=table&&!wide?-Math.max(0,Math.min(S*.3,innerHeight<=innerWidth?S:stage.clientHeight/2-S*.57-(body.classList.contains('manyshelves')?114:74))):0;
+  shift.x=table&&wide?-innerWidth*.17:0;shift.y=table&&!wide?-Math.max(0,Math.min(S*.3,innerHeight<=innerWidth?S:stage.clientHeight/2-S*.57-(body.classList.contains('manyshelves')?120:74))):0;
   body.style.setProperty('--sx',shift.x+'px');body.style.setProperty('--sy',shift.y+'px');kick();
 }
 addEventListener('resize',layout);
+new ResizeObserver(()=>layout()).observe(stage);
 let hopAt=0;
 const hop=d=>{const t=(performance.now()-hopAt)/1000-Math.min(d,5)*.045;if(t<0||t>.85)return 0;return t<.52?4*(t/.52)*(1-t/.52)*.17:4*((t-.52)/.33)*(1-(t-.52)/.33)*.035};
 function bounce(){

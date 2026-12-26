@@ -50,10 +50,11 @@ stage.onpointermove=e=>{
   const d=drag;if(!d||e.pointerId!==id) return;
   const dx=e.clientX-d.x;d.moved=Math.max(d.moved,Math.abs(dx));
   if(!d.live){
-    if(Math.abs(dx)<(d.caught?2:SLOP)) return;
-    d.live=true;d.x=e.clientX;clearTimeout(hold);return;
+    const slop=d.caught?2:SLOP;if(Math.abs(dx)<slop) return;
+    /* count from the edge of the dead zone, so a fast flick seen in only one or two updates still counts in full */
+    d.live=true;d.x+=Math.sign(dx)*slop;clearTimeout(hold);
   }
-  pos=toPos(d.raw-dx/step());
+  pos=toPos(d.raw-(e.clientX-d.x)/step());
   d.track.push([e.timeStamp,pos]);if(d.track.length>12)d.track.shift();
   kick();
 };

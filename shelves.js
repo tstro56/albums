@@ -39,7 +39,7 @@ function choose({title,hint,chosen,verb,least=0,done}){
   const on=new Set(chosen),plain=s=>s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,''),l=all(),go_=mk('button',{className:'main'}),any=mk('button',{});
   const label_=()=>{go_.textContent=verb(on.size);go_.disabled=on.size<least;any.textContent=on.size===l.length?'Pick none':'Pick all'};
   const tiles=l.map(a=>{const i=new Image(),b=mk('button',{onclick:()=>{const v=!on.has(a.id);v?on.add(a.id):on.delete(a.id);b.setAttribute('aria-pressed',v);label_()}},i,mk('b',{textContent:a.name}),mk('small',{textContent:a.by}));i.loading='lazy';i.alt='';i.src=a.img||BLANK;b.setAttribute('aria-pressed',on.has(a.id));b.dataset.id=a.id;return b});
-  const f=mk('input',{type:'search',placeholder:'Find a record',oninput:()=>{const q=plain(f.value.trim());tiles.forEach((t,i)=>t.hidden=!plain(l[i].name+' '+l[i].by).includes(q))}});f.setAttribute('aria-label','Find a record');
+  const f=mk('input',{type:'search',placeholder:'Find a record',enterKeyHint:'done',autocomplete:'off',spellcheck:false,onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();f.blur()}},oninput:()=>{const q=plain(f.value.trim());tiles.forEach((t,i)=>t.hidden=!plain(l[i].name+' '+l[i].by).includes(q))}});f.setAttribute('aria-label','Find a record');
   any.onclick=()=>{const v=on.size!==l.length;l.forEach(a=>v?on.add(a.id):on.delete(a.id));tiles.forEach(t=>t.setAttribute('aria-pressed',v));label_()};
   go_.onclick=()=>{pick.close();done(l.filter(a=>on.has(a.id)))};
   pick.replaceChildren(mk('div',{className:'hd2'},mk('h2',{textContent:title}),mk('p',{textContent:hint}),mk('div',{className:'ln2'},f,any)),mk('div',{className:'g'},...tiles),mk('div',{className:'ft'},mk('button',{textContent:'Cancel',onclick:()=>pick.close()}),go_));
@@ -55,7 +55,7 @@ const sw=mk('input',{type:'checkbox',checked:B.on,onchange:run(async()=>{
   B.on=sw.checked;
   if(!B.on&&B.now){const n=B.now;B.on=true;await show('');B.on=false;B.last=n}
   keep();paint();if(B.on)window.shelfSyncNow?.();
-})}),about=mk('p',{}),list=mk('div',{className:'sl'}),name=mk('input',{placeholder:'Name a new shelf',maxLength:24}),form=mk('form',{},name,mk('button',{textContent:'Add'})),edit=mk('button',{className:'main full',textContent:'Choose its records'}),ren=mk('button',{textContent:'Rename'}),del=mk('button',{textContent:'Remove shelf'}),two=mk('div',{className:'row2'},ren,del),note=mk('p',{textContent:'Swipe up or down on your records to change shelves.'});
+})}),about=mk('p',{}),list=mk('div',{className:'sl'}),name=mk('input',{placeholder:'Name a new shelf',enterKeyHint:'done',autocomplete:'off',maxLength:24}),form=mk('form',{},name,mk('button',{textContent:'Add'})),edit=mk('button',{className:'main full',textContent:'Choose its records'}),ren=mk('button',{textContent:'Rename'}),del=mk('button',{textContent:'Remove shelf'}),two=mk('div',{className:'row2'},ren,del),note=mk('p',{textContent:'Swipe up or down on your records to change shelves.'});
 name.setAttribute('aria-label','Name a new shelf');about.style.cssText=note.style.cssText='font-size:.92rem;line-height:1.4;opacity:.8';
 box.append(mk('label',{},'Use more than one shelf',sw),about,list,form,edit,two,note);
 const names=()=>['',...B.list],recordsOf=n=>n===B.now?shelf:B.stash[n]?.shelf||[];
@@ -69,20 +69,22 @@ function paint(){
     l.slice(0,3).forEach(a=>{const m=new Image();m.alt='';m.src=a.img||BLANK;i.append(m)});b.setAttribute('aria-pressed',n===B.now);return b}));
 }
 let moving=false;
-async function show(n,dir,fresh){
+async function show(n,dir,fresh,hand){
   if(moving||n===B.now||(n&&!B.list.includes(n))) return false;
   moving=true;dir||=names().indexOf(n)>names().indexOf(B.now)?1:-1;
   document.querySelectorAll('.flip.on').forEach(f=>f.classList.remove('on'));window.dropUndo?.();window.touched=Date.now();
-  const recs=$('recs'),slide=(a,b,ms,ease)=>calm?null:recs.animate([{transform:`translateY(${a}vh)`,opacity:a?0:1},{transform:`translateY(${b}vh)`,opacity:b?0:1}],{duration:ms,easing:ease,fill:'both'});
-  const out=slide(0,-dir*55,230,'cubic-bezier(.5,0,.9,.4)');
-  await Promise.all([sleep(calm?0:230),Promise.race([book.idle().catch(()=>{}),sleep(1500)])]);
+  const recs=$('recs'),H=innerHeight,y=hand?.y||0,slide=(a,b,oa,ob,ms,ease)=>calm?null:recs.animate([{transform:`translateY(${a}px)`,opacity:oa},{transform:`translateY(${b}px)`,opacity:ob}],{duration:ms,easing:ease,fill:'both'});
+  /* a swipe leaves at the speed of the finger; a tap in the list eases away */
+  const end=-dir*H*.6,ms=hand?Math.max(110,Math.min(240,Math.abs(end-y)/Math.max(1.4,hand.v))):220;
+  const out=slide(y,end,hand?+recs.style.opacity||1:1,0,ms,hand?'cubic-bezier(.25,.6,.6,1)':'cubic-bezier(.5,0,.9,.4)');pull(0);
+  await Promise.all([sleep(calm?0:ms),Promise.race([book.idle().catch(()=>{}),sleep(600)])]);
   B.stash[B.now]={shelf,base:get('shelfBase',null),at:target};
   const t=B.stash[n]||{shelf:fresh||[],base:fresh?[]:null};
   B.now=n;keep();
   const job=book.swap(label(n),t.shelf||[],t.base??null);
   if(shelf.length&&t.at){target=pos=Math.min(t.at,shelf.length-1);kick()}
   $('empty').textContent=shelf.length?'':fresh?'This shelf is empty. Add albums from the ••• menu.':'Getting this shelf';
-  paint();out?.cancel();slide(dir*55,0,420,'cubic-bezier(.2,1.1,.35,1)')?.finished.then(a=>a.cancel()).catch(()=>{});
+  paint();out?.cancel();slide(dir*H*.45,0,0,1,400,hand?'cubic-bezier(.2,1.12,.35,1)':'cubic-bezier(.2,.85,.25,1)')?.finished.then(a=>a.cancel()).catch(()=>{});
   moving=false;
   job.finally(()=>{if(B.now===n){$('empty').textContent='This shelf is empty. Add albums from the ••• menu.';if(sh.classList.contains('open'))paint()}});
   return true;
@@ -125,19 +127,40 @@ async function found(l,whole){
 }
 window.shelves={on:()=>B.on,all,found,show,names,now:()=>B.now};
 
-/* swipe up or down on the shelf */
+/* swipe up or down on the shelf: the records stay under the finger, then finish at the speed it let go */
 let from=null;
-stage.addEventListener('pointerdown',e=>{from=!B.on||B.list.length<1||e.button||e.target.closest('.back,button')||document.querySelector('.flip.on')||(body.dataset.ledge==='table'&&e.target.closest('.front-most'))?null:{id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp}},true);
-const upright=e=>from&&e.pointerId===from.id&&Math.abs(e.clientY-from.y)>Math.abs(e.clientX-from.x)*1.6;
-stage.addEventListener('pointermove',e=>{if(upright(e)&&Math.abs(e.clientY-from.y)>14){clearTimeout(hold);if(drag){drag.moved=99;drag.live=true}}},true);
-stage.addEventListener('pointerup',e=>{
-  const f=from;if(!f||e.pointerId!==f.id) return;
-  const dy=e.clientY-f.y,ok=upright(e)&&(Math.abs(dy)>70||(Math.abs(dy)>30&&e.timeStamp-f.t<260));from=null;
-  if(!ok) return;
-  if(drag){drag.v=0;drag.track&&(drag.track=[])}
-  const l=names(),i=l.indexOf(B.now),d=dy<0?1:-1;setTimeout(()=>show(l[(i+d+l.length)%l.length],d),0);
+const pull=(y,o)=>{const s=$('recs').style;s.transform=y?`translateY(${y}px)`:'';s.opacity=y?o:''};
+stage.addEventListener('pointerdown',e=>{
+  if(from?.on) return;
+  from=!B.on||moving||e.button||e.target.closest('.back,button')||document.querySelector('.flip.on')||(body.dataset.ledge==='table'&&e.target.closest('.front-most'))?null:{id:e.pointerId,x:e.clientX,y:e.clientY,on:false,at:0,track:[[e.timeStamp,e.clientY]]};
 },true);
-stage.addEventListener('pointercancel',()=>from=null,true);
+stage.addEventListener('pointermove',e=>{
+  const f=from;if(!f||e.pointerId!==f.id) return;
+  const dx=e.clientX-f.x,dy=e.clientY-f.y;
+  if(!f.on){
+    if(Math.abs(dx)>=8&&Math.abs(dx)*1.2>Math.abs(dy)){from=null;return}
+    if(Math.abs(dy)<9) return;
+    /* count from the edge of the dead zone: no jump, and a flick seen in one update still counts */
+    f.on=true;f.y+=Math.sign(dy)*9;clearTimeout(hold);if(drag){drag.moved=99;drag.live=true;if(drag.track)drag.track.length=0}
+    $('recs').getAnimations().forEach(a=>a.cancel());
+  }
+  e.stopImmediatePropagation();
+  const y=e.clientY-f.y;f.at=names().length>1?y:Math.sign(y)*60*(1-1/(Math.abs(y)/180+1));
+  pull(f.at,Math.max(.25,1-Math.abs(f.at)/(innerHeight*.75)));
+  f.track.push([e.timeStamp,e.clientY]);if(f.track.length>10)f.track.shift();
+},true);
+function letGo(e){
+  const f=from;if(!f||e.pointerId!==f.id) return;
+  from=null;if(!f.on) return;
+  if(drag){drag.v=0;if(drag.track)drag.track.length=0}
+  const t=f.track.filter(s=>e.timeStamp-s[0]<100),v=t.length>1?(t.at(-1)[1]-t[0][1])/Math.max(8,t.at(-1)[0]-t[0][0]):0,far=Math.abs(f.at)>innerHeight*.15,quick=Math.abs(v)>.4&&v*f.at>0;
+  if(e.type==='pointerup'&&names().length>1&&(quick||(far&&v*f.at>-.05*Math.abs(f.at)))){
+    const l=names(),d=f.at<0?1:-1,i=l.indexOf(B.now);show(l[(i+d+l.length)%l.length],d,null,{y:f.at,v:Math.abs(v)});return;
+  }
+  const o=+$('recs').style.opacity||1,y=f.at;pull(0);
+  $('recs').animate([{transform:`translateY(${y}px)`,opacity:o},{transform:'translateY(0)',opacity:1}],{duration:calm?1:280,easing:'cubic-bezier(.2,1.2,.4,1)'});
+}
+stage.addEventListener('pointerup',letGo,true);stage.addEventListener('pointercancel',letGo,true);
 /* another tab moved to a different shelf: follow it, so the two never mix */
 addEventListener('storage',e=>{if(e.key!=='shelves')return;let n;try{n=JSON.parse(e.newValue)}catch{return}if(n&&((n.now||'')!==B.now||n.on!==B.on))location.reload()});
 if(!B.on)B.now='';

@@ -62,7 +62,7 @@ let gone=[],binT=0;
 const shut=()=>{clearTimeout(binT);bin.hidden=true;gone=[]};
 function seat(){
   const b=bar.getBoundingClientRect(),rb=$('rb'),r=rb?.offsetWidth?rb.getBoundingClientRect().top:b.top;
-  bin.style.bottom=innerHeight-Math.min(b.top,r)+12+'px';bin.style.left=(b.width?b.left+b.width/2:innerWidth/2)+'px';
+  bin.style.maxWidth=Math.min(440,Math.max(240,b.width||440))+'px';bin.style.bottom=innerHeight-Math.min(b.top,r)+12+'px';bin.style.left=(b.width?b.left+b.width/2:innerWidth/2)+'px';
 }
 window.offerUndo=(a,at)=>{
   gone.push([a,at]);what.textContent=gone.length>1?'Removed '+gone.length+' albums':'Removed '+a.name;

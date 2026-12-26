@@ -41,11 +41,11 @@ css.textContent=`#unzoom{position:fixed;left:0;top:0;z-index:30;background:#fff;
 .lyr .close{min-height:38px;padding:6px 14px}.sleek header a{display:flex;align-items:center;justify-content:center;min-height:40px}
 .walls #amb b,.walls #amb span,.walls #why{text-shadow:0 1px 3px #000,0 2px 22px #000,0 0 44px #000!important;opacity:1!important}
 .walls::after{display:none!important}.walls #amb::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-9vh;bottom:-20vh;background:linear-gradient(#0000,#000b 45%,#000d)}
-@media(orientation:portrait) and (max-height:700px){body.sleek[data-ledge=table]{--S:min(55vw,31vh)}}
+@media(orientation:portrait) and (max-height:700px){body.sleek[data-ledge=table]{--S:min(55vw,31dvh)}}
 /* a phone held sideways: album on the left, player on the right */
 @media(orientation:landscape) and (max-height:500px){
-body.sleek{--S:min(55vh,35vw);--edge:max(12px,env(safe-area-inset-right));--mid:51vw}
-body.sleek[data-ledge=table]{--S:min(41vh,28vw)}
+body.sleek{--S:min(55dvh,35vw);--edge:max(12px,env(safe-area-inset-right));--mid:51vw}
+body.sleek[data-ledge=table]{--S:min(41dvh,28vw)}
 .sleek:not(.listen) #stage{left:0!important;right:auto!important;width:var(--mid);bottom:62px!important}
 .sleek:not(.listen) #recs{inset:-140px 0;-webkit-mask:linear-gradient(90deg,#000 84%,#0000 99%);mask:linear-gradient(90deg,#000 84%,#0000 99%)}
 .sleek:not(.listen) #plank{left:0;right:0;-webkit-mask:linear-gradient(90deg,#000 76%,#0000 99%);mask:linear-gradient(90deg,#000 76%,#0000 99%)}
@@ -61,7 +61,7 @@ body.sleek[data-ledge=table]{--S:min(41vh,28vw)}
 .sleek:not(.listen) #guest{left:calc(var(--mid)/2)!important;top:calc(50% - 31px)!important}
 .sleek #guest footer{top:calc(100% + 28px);left:-60px;right:-60px;gap:6px}.sleek #guest footer button{padding:8px 12px;font-size:.88rem}
 .sleek .sheet{left:auto;right:var(--edge);top:10px;bottom:10px;height:auto;width:min(350px,48vw);translate:calc(100% + 80px) 0}.sleek .sheet.open{translate:0 0}
-.sleek header{max-height:calc(100vh - 80px);overflow:auto;right:var(--edge)}
+.sleek header{max-height:calc(100dvh - 80px);overflow:auto;right:var(--edge)}
 #dj p{-webkit-line-clamp:1}
 .sleek:has(.flip.on) #recs{-webkit-mask:none!important;mask:none!important}.sleek .rec:not(.front-most){transition:opacity .3s}.sleek:has(.flip.on) .rec:not(.front-most){opacity:0!important}
 .sleek .flip.on .back.face{left:-24%;right:-24%;top:-4%;bottom:-20%;padding:9px 13px 0}.sleek .back .acts{gap:5px;flex-wrap:nowrap}

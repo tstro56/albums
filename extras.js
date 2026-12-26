@@ -10,12 +10,12 @@ css.textContent=`
 #cap{top:calc(50% + var(--S)*.5 + 44px)}
 .spine{display:none;position:absolute;top:0;bottom:0;left:44%;width:12%;border-radius:3px;background:linear-gradient(90deg,#0007,#fff3 25%,#0000 60%,#0008),var(--c,#553a28);box-shadow:0 10px 18px #000a;writing-mode:vertical-rl;text-align:center;overflow:hidden;white-space:nowrap;font:600 .78rem/1 Georgia,serif;letter-spacing:.04em;color:#fff;text-shadow:0 1px 3px #000;padding:10px 0;align-items:center;justify-content:center}
 .rec.as-spine .spine{display:flex}.rec.as-spine .flip{display:none}.rec.as-spine{box-shadow:none}
-:root{--S:min(68vw,42vh,440px)}
+:root{--S:min(68vw,42dvh,440px)}
 #stage{bottom:112px;transition:bottom .3s}#app.mini #stage{bottom:40px}
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:4;width:min(560px,95vw);padding:12px 16px;border-radius:24px;background:linear-gradient(#2c1e16e6,#140d09f2);border:1px solid #ffe2b82b;box-shadow:0 18px 44px #000b,inset 0 1px #ffffff14;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
 #bar .r{display:flex;align-items:center;gap:8px}
 #bar button{width:36px;height:36px;padding:0;flex:none;display:grid;place-items:center;border:0;background:none;opacity:.8}
-#bar button:hover,#bar button:focus-visible{opacity:1;background:#ffffff14}
+#bar button:focus-visible{opacity:1;background:#ffffff14}@media(hover:hover) and (pointer:fine){#bar button:hover{opacity:1;background:#ffffff14}}
 #bar button[aria-pressed=true]{opacity:1;color:var(--acc);background:#e9b67226}
 #bar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #bar #pp{width:48px;height:48px;opacity:1;background:var(--acc);color:#261706;box-shadow:0 6px 16px #0007}

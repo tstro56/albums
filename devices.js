@@ -77,7 +77,8 @@ const [s,box]=sheet('where','Play on');
 const note=mk('p'),list=mk('div',{className:'dvs'}),link=mk('a',{className:'go',href:'spotify:',textContent:'Open Spotify on this '+HERE}),help=mk('p',{textContent:'Play any song there for a second, then come back here. This '+HERE+' will connect by itself.'});
 note.setAttribute('role','status');box.append(note,list,link,help);
 const b=mk('button',{id:'dv',onclick:()=>{open(s);if(s.classList.contains('open'))look()}});$('shuf').before(b);
-let waiting=null,want=0,timer=0;
+let waiting=null,want=0,timer=0,sleeper=null,strict=false;
+const same=(d,x)=>d&&x&&(d.id===x.id||(d.name===x.name&&d.type===x.type));
 function chip(on){
   const d=window.nowSt?.device?.id?window.nowSt.device:on,name=d?.name||'Pick a device';
   b.innerHTML=icon(SHAPE[d?.type]||SPEAKER)+'<span></span>';b.lastChild.textContent=name;
@@ -92,16 +93,17 @@ window.devicesChanged=on=>{
     const live=d.id===now&&window.nowSt?.is_playing,x=mk('button',{onclick:run(async()=>{await choose(d)})});
     x.innerHTML=icon(SHAPE[d.type]||SPEAKER)+'<span><b></b><small></small></span>';x.querySelector('b').textContent=d.name;x.querySelector('small').textContent=live?'Playing now':d.type==='Smartphone'?'Phone':d.type;
     x.setAttribute('aria-pressed',d.id===on?.id&&(!waiting||live));return x}));
-  const missing=!mine();link.hidden=help.hidden=!missing;
-  note.textContent=waiting?(deviceList.length?'Where should this play?':'Spotify is not open anywhere yet.'):deviceList.length?(missing?'Do not see this '+HERE+'? Spotify only shows devices with its app open.':''):'Spotify is not open anywhere yet.';
+  const missing=!mine(),nap=waiting&&sleeper&&!deviceList.some(d=>same(d,sleeper))?sleeper:null;link.hidden=!missing;help.hidden=!missing||!!nap;
+  note.textContent=nap?nap.name+' went to sleep. Open Spotify on it and your music carries on by itself'+(deviceList.length?', or pick another.':'.'):waiting?(deviceList.length?'Where should this play?':'Spotify is not open anywhere yet.'):deviceList.length?(missing?'Do not see this '+HERE+'? Spotify only shows devices with its app open.':''):'Spotify is not open anywhere yet.';
   note.hidden=!note.textContent;
 };
 async function choose(d){
   const w=waiting;waiting=null;want=0;
   if(w){picked=d.id;pickedAt=Date.now();set('here',d.id);$('dev').value=d.id;open(null);w(d);return}
-  await useDevice(d.id);say('Now playing on '+d.name);setTimeout(()=>say(''),2500);open(null);setTimeout(()=>window.pollNow?.(),700);
+  await useDevice(d.id);say((window.nowSt?.asleep||!window.nowSt?.is_playing?'Ready on ':'Now playing on ')+d.name);setTimeout(()=>say(''),2500);open(null);setTimeout(()=>window.pollNow?.(),700);
 }
-window.askDevice=()=>{
+window.askDevice=was=>{
+  strict=!!was;sleeper=was||window.nowSt?.device||null;
   if(document.querySelector('dialog[open]')) return Promise.resolve(deviceList[0]);
   waiting?.(null);
   return new Promise(ok=>{waiting=ok;window.devicesChanged(null);if(!s.classList.contains('open'))open(s);look()});
@@ -110,8 +112,8 @@ async function look(){
   clearTimeout(timer);
   if(!s.classList.contains('open')&&!want) return;
   try{await findDevices()}catch{}
-  const m=mine();
-  if(m&&(want||(waiting&&!document.hidden))){want=0;try{await choose(m)}catch(e){say(e.message)}return}
+  const back=waiting&&deviceList.find(d=>same(d,sleeper)),m=back||mine();
+  if(m&&(want||back||(waiting&&!strict&&!document.hidden))){want=0;try{await choose(m)}catch(e){say(e.message)}return}
   if(want&&Date.now()>want) want=0;
   timer=setTimeout(look,2500);
 }

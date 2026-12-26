@@ -154,9 +154,9 @@ function settle(n){
 let ahead=[],trail=[],gone=new Set(),holdTo=0,skipN=0,peekT=0;
 const warm=t=>{const u=t?.album?.images?.[0]?.url;if(u)new Image().src=u};
 async function peek(){
-  const id=st?.item?.id,n=skipN;if(!id||document.hidden||$('app').hidden) return;
+  const id=st?.item?.id,n=skipN;if(!id||st.asleep||document.hidden||$('app').hidden) return;
   try{
-    const q=await api('/me/player/queue');
+    const q=await api('/me/player/queue');if(!q?.currently_playing) return;
     if(st?.item?.id!==id||n!==skipN||(norm(q?.currently_playing)?.id||id)!==id) return;
     ahead=(q?.queue||[]).map(norm);ahead.slice(0,3).forEach(warm);
   }catch{}
@@ -172,6 +172,41 @@ function apply(n,dir){
   mark();paint();watchGuest();land?.();
   if(moved){if(kara)sing();peekSoon(1200)}
 }
+/* Spotify answers with nothing once a paused device has gone quiet. Keep the song, the place in it and what comes next, so Play can carry on. */
+let nulls=0,noted='',notedAt=0,later={};
+const small=t=>({id:t.id,uri:t.uri,name:t.name,type:t.type,odd:t.odd,duration_ms:t.duration_ms,artists:t.artists.map(a=>({id:a.id,name:a.name})),album:{id:t.album.id,name:t.album.name,images:t.album.images,artists:(t.album.artists||[]).map(a=>({id:a.id,name:a.name}))}});
+function jot(){
+  const k=st.item.id+st.is_playing+st.device?.id;if(k===noted&&Date.now()-notedAt<15000) return;
+  noted=k;notedAt=Date.now();
+  set('lastSong',{t:Date.now(),item:small(st.item),progress_ms:at(),context:st.context&&{uri:st.context.uri},device:st.device,shuffle_state:!!st.shuffle_state,next:ahead.slice(0,20).filter(x=>x?.album).map(small)});
+}
+function doze(){
+  if(st?.item){
+    if(st.asleep||(wants.play?.v&&Date.now()<wants.play.till)||(st.is_playing&&nulls<2)) return;
+    const p=at();stamp=Date.now();apply({...st,progress_ms:p,is_playing:false,asleep:true});return;
+  }
+  const l=get('lastSong',null);if(!l?.item||Date.now()-l.t>864e5) return;
+  ahead=l.next||[];stamp=Date.now();apply({...l,is_playing:false,asleep:true});
+}
+/* Start a song again on a device that lost its place, the way it was: same album or list, same spot */
+async function revive(item,pos,on){
+  const from=st,was=from.device;
+  if(!on){
+    await findDevices();
+    on=deviceList.find(d=>d.id===(picked||was?.id))||deviceList.find(d=>was&&d.name===was.name&&d.type===was.type);
+    if(!on){if(!window.askDevice){if(!deviceList.length)throw Error(NOWHERE);on=deviceList[0]}else on=await window.askDevice(was)}
+    if(!on) return;
+  }
+  if(pos>item.duration_ms-3000)pos=0;
+  const put=b=>api('/me/player/play?device_id='+on.id,{method:'PUT',body:JSON.stringify({...b,position_ms:Math.floor(pos)})});
+  const songs=()=>put({uris:[item.uri,...ahead.map(t=>t.uri).filter(u=>u&&u!==item.uri&&!/:local:/.test(u))].slice(0,50)}),list=from.context?.uri;
+  if(list&&/:(album|playlist|show):/.test(list)) await put({context_uri:list,offset:{uri:item.uri}}).catch(e=>{if(e.message===NOWHERE)throw e;return songs()});
+  else await songs();
+  stamp=Date.now();want('play',true);wants.play.till=Date.now()+7000;nulls=0;
+  apply({...from,item,progress_ms:pos,is_playing:true,asleep:false,device:{...was,...on}},1);
+  const todo=Object.values(later);later={};
+  setTimeout(async()=>{for(const p of todo)await api('/me/player/'+p,{method:'PUT'}).catch(()=>{});poll()},1200);
+}
 async function poll(){
   if(busy||$('app').hidden||document.hidden) return;
   busy=true;
@@ -180,9 +215,11 @@ async function poll(){
     /* right after a skip Spotify can still answer with the song that was skipped */
     if(Date.now()<holdTo&&(!n?.item||gone.has(n.item.id))) setTimeout(poll,350);
     else{
-      const was=st?.item;holdTo=0;gone.clear();stamp=(began+Date.now())/2;
+      holdTo=0;gone.clear();
+      if(!n?.item&&!n?.is_playing){nulls++;doze();window.turnStop?.();busy=false;return}
+      nulls=0;const was=st?.item;stamp=(began+Date.now())/2;
       if(was&&n?.item&&was.id!==n.item.id){trail.push(was);trail.splice(0,trail.length-30)}
-      apply(settle(n),1);window.turnStop?.();
+      apply(settle(n),1);window.turnStop?.();if(st?.item)jot();
     }
   }catch(e){}
   busy=false;
@@ -190,6 +227,11 @@ async function poll(){
 async function skipSong(dir){
   const old=st?.item,n=++skipN,path='/me/player/'+(dir>0?'next':'previous');
   if(!old){await api(path,{method:'POST'});setTimeout(poll,600);return}
+  if(st.asleep){
+    const t=dir>0?ahead[0]:trail.at(-1);
+    if(dir<0||t){await revive(t||old,0);if(!st.asleep&&t){if(dir>0){ahead.shift();trail.push(old)}else{trail.pop();ahead.unshift(old)}}return}
+    throw Error('Press play first, then skip');
+  }
   const next=dir>0?ahead.shift():trail.pop();
   if(dir>0)trail.push(old);else ahead.unshift(old);
   gone.add(old.id);if(next)gone.delete(next.id);
@@ -201,16 +243,17 @@ async function skipSong(dir){
   if(n===skipN)setTimeout(poll,next?700:250);
 }
 window.skipSong=skipSong;
-const send=(path,undo)=>run(async()=>{try{await api('/me/player/'+path,{method:'PUT'});setTimeout(poll,600)}catch(e){undo&&delete wants[undo];poll();throw e}})();
+const send=(path,undo)=>run(async()=>{if(st?.asleep){delete wants[undo];if(!/^(seek|pause)/.test(path))later[path.split('?')[0]]=path;return}try{await api('/me/player/'+path,{method:'PUT'});setTimeout(poll,600)}catch(e){undo&&delete wants[undo];poll();throw e}})();
 function flipPlay(v){
   st={...st,progress_ms:at(),is_playing:v};stamp=Date.now();window.nowSt=st;want('play',v);
   playing=v?st.item?.album?.id||'':'';mark();paint();
 }
 $('pp').onclick=$('mini').onclick=()=>{
   if(st?.is_playing){flipPlay(false);send('pause','play')}
+  else if(st?.asleep) run(()=>revive(st.item,at()))();
   else if(st?.item) run(async()=>{
     flipPlay(true);
-    try{const on=await pickDevice();if(!on)throw 0;want('play',true);await api('/me/player/play?device_id='+on.id,{method:'PUT'});setTimeout(poll,600)}
+    try{const on=await pickDevice();if(!on)throw 0;want('play',true);const p=at();try{await api('/me/player/play?device_id='+on.id,{method:'PUT'})}catch{await revive(st.item,p,on)}setTimeout(poll,600)}
     catch(e){delete wants.play;poll();if(e)throw e}
   })();
   else if(shelf[target]) play(shelf[target]);

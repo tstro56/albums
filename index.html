@@ -192,7 +192,8 @@ async function pickDevice(){
 }
 async function useDevice(id){
   picked=id;pickedAt=Date.now();set('here',id);$('dev').value=id;
-  if(window.nowSt?.device?.id!==id) await api('/me/player',{method:'PUT',body:JSON.stringify({device_ids:[id],play:!!window.nowSt?.is_playing})});
+  const nap=window.nowSt?.asleep;if(nap){const d=deviceList.find(x=>x.id===id);if(d)window.nowSt.device={...window.nowSt.device,...d}}
+  if(nap||window.nowSt?.device?.id!==id) await api('/me/player',{method:'PUT',body:JSON.stringify({device_ids:[id],play:!!window.nowSt?.is_playing})}).catch(e=>{if(!nap)throw e});
 }
 const devices=run(async()=>{if(!await findDevices()) say(NOWHERE)});
 const play=run(async(a,i)=>{
@@ -425,19 +426,19 @@ requestAnimationFrame(fx);
   }catch(e){tell(e.message)}
 })();
 </script>
-<script src="extras.js?v=16"></script>
+<script src="extras.js?v=17"></script>
 <script src="sleek.js?v=17"></script>
 <script src="radio.js?v=7"></script>
 <script src="more.js?v=4"></script>
 <script src="month.js?v=3"></script>
-<script src="devices.js?v=5"></script>
+<script src="devices.js?v=6"></script>
 <script src="sync.js?v=2"></script>
 <script src="side.js?v=2"></script>
 <script src="swap.js?v=1"></script>
 <script src="nice.js?v=3"></script>
 <script src="vivid.js?v=2"></script>
 <script src="shelves.js?v=3"></script>
-<script src="feel.js?v=1"></script>
+<script src="feel.js?v=2"></script>
 <script src="touch.js?v=3"></script>
 </body>
 </html>

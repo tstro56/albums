@@ -50,14 +50,8 @@ button:active:not(#pp):not(.t),.al button:active img{scale:.95}.back .t:active{b
 @media(hover:hover){.mg div>:hover{background:#7f7f7f2e!important}}.mg div>:active{background:#7f7f7f3d!important}
 .mg div>:focus-visible{outline-offset:-3px}`;
 document.head.append(css);
-/* As a Home Screen app, an iPhone can report a page shorter than the screen, which leaves a black strip at the bottom. Reach down over it. */
-css.textContent+='body.sleek.short #app{bottom:calc(var(--gap)*-1)}.short #bg,.short #dawn{bottom:calc(var(--gap)*-1)}.short #sky{height:calc(100% + var(--gap))}.short #undo{margin-bottom:var(--gap)}';
-const reach=()=>{
-  const gap=navigator.standalone&&innerHeight>innerWidth?Math.round(Math.max(screen.height,screen.width)-innerHeight):0,on=gap>0&&gap<=100;
-  if(body.classList.contains('short')===on&&(!on||body.style.getPropertyValue('--gap')===gap+'px')) return;
-  body.classList.toggle('short',on);body.style.setProperty('--gap',on?gap+'px':'0px');dispatchEvent(new Event('resize'));
-};
-reach();addEventListener('resize',()=>setTimeout(reach,60));addEventListener('pageshow',reach);setInterval(reach,3000);
+/* An iPhone Home Screen app must stay at the very top; see the note on .hs in index.html */
+if(navigator.standalone){const top0=()=>{if(scrollY||scrollX)scrollTo(0,0)};addEventListener('scroll',top0,{passive:true});addEventListener('pageshow',top0)}
 /* the reader has made text much larger in their phone or browser settings */
 const big=()=>body.classList.toggle('bigtext',parseFloat(getComputedStyle(document.documentElement).fontSize)>21);big();addEventListener('resize',big);setInterval(big,2000);
 
@@ -164,6 +158,6 @@ setInterval(()=>{
   if(document.hidden) return;
   const c=body.classList.contains('sleek')?(v=>v[0]==='#'?[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)):(v.match(/[\d.]+/g)||[]).slice(0,3).map(Number))(getComputedStyle(body).getPropertyValue('--card').trim()):[];
   const to=c.length===3?'rgb('+c.map(Math.round).join(',')+')':'#0d0a09';
-  if(to!==was){was=to;bar.content=to}
+  if(to!==was){was=to;bar.content=to;/* what an iPhone shows around the page, if it ever leaves a strip */if(navigator.standalone&&body.classList.contains('sleek')){document.documentElement.style.backgroundColor=to;body.style.background='none'}}
 },1000);
 })();

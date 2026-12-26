@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>if(navigator.standalone)document.documentElement.classList.add('hs')</script>
 <title>My albums</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Bebas+Neue&family=Special+Elite&family=Caveat:wght@700&display=swap');
@@ -88,6 +89,9 @@ dialog{width:min(640px,94vw);max-height:85vh;background:#201612;color:var(--ink)
 .foot button{padding:4px 12px;font-size:.8rem}
 .foot small{margin-left:auto;font:.65rem/1 monospace;text-align:right}
 .foot small::before{content:"";display:block;width:70px;height:20px;margin:0 0 3px auto;background:repeating-linear-gradient(90deg,currentColor 0 2px,#0000 2px 4px,currentColor 4px 5px,#0000 5px 8px)}
+/* iOS 26 gives a Home Screen app a viewport that is short by the status bar, and cuts off everything below it (WebKit 301108).
+   It hands back the full screen once the page itself is at least that tall. */
+@media(orientation:portrait){html.hs,html.hs body{height:100vh;height:100lvh}}
 </style>
 </head>
 <body>
@@ -439,7 +443,7 @@ requestAnimationFrame(fx);
 <script src="nice.js?v=3"></script>
 <script src="vivid.js?v=2"></script>
 <script src="shelves.js?v=3"></script>
-<script src="feel.js?v=4"></script>
+<script src="feel.js?v=5"></script>
 <script src="vol.js?v=1"></script>
 <script src="polish.js?v=1"></script>
 <script src="touch.js?v=3"></script>

@@ -135,7 +135,7 @@ if(body.classList.contains('sleek')){
     const part=room=>Math.max(-.2,Math.min(.22,(room/k-S/2)/S)).toFixed(3);
     body.style.setProperty('--ft',part(mid-top));body.style.setProperty('--fb',part(low-mid));
   };
-  const flip0=flip;flip=function(){fit();flip0()};
+  window.fitBack=fit;const flip0=flip;flip=function(){fit();flip0()};
   addEventListener('resize',()=>setTimeout(fit,150));
 
 /* ---------- long names ---------- */

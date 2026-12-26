@@ -330,9 +330,9 @@ render=function(){
   [...$('recs').children].forEach((el,i)=>{
     const d=i-pos,A=Math.abs(d);if(plain&&A>7&&el.hidden)return;const up=hop(A)*S;
     if(!plain){el.style.translate=up?'0 '+-up+'px':'';return}
-    const a=Math.min(A,1),g=Math.sign(d),x=g*(a*S*.9+Math.max(0,A-1)*S*.52),arc=Math.sin(Math.min(1,a)*Math.PI)*S*.07;
+    const a=Math.min(A,1),g=Math.sign(d),far=Math.max(0,A-1),deep=window.shelfDepth?Math.min(far,6):0,size=(1-a*.38)*(1-deep*.075),x=g*(a*S*.9+(far-deep*deep*.036)*S*.52),arc=Math.sin(Math.min(1,a)*Math.PI)*S*.07;
     el.style.translate='';
-    el.style.transform=`translate3d(${x}px,${a*S*.19-arc-up}px,${(1-a)*30}px) rotateY(${-g*a*20}deg) scale(${1-a*.38})`;
+    el.style.transform=`translate3d(${x}px,${S*(1-size)/2-arc-up}px,${(1-a)*30}px) rotateY(${-g*a*20}deg) scale(${size})`;
     el.style.zIndex=KIND==='Computer'?1000-Math.round(A*10):1000-Math.round(A)*2-(d>0);el.classList.remove('as-spine');
     el.style.opacity=table&&d>0?Math.max(0,1-d*1.6):'';el.hidden=A>7||(table&&d>.8);
   });

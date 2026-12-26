@@ -172,7 +172,7 @@ function openNotes(rec,a){
   box.style.cssText=back.style.cssText;fill(box,a);third(rec,true);
 }
 new MutationObserver(()=>$('recs').querySelectorAll('.back:not(.lyr):not(.notes) .foot').forEach(f=>{
-  if(q('.ln',f)) return;
+  if(q('.ln',f.parentElement)) return;
   const rec=f.closest('.rec');q('button',f).after(mk('button',{className:'ln',textContent:'Liner notes',onclick:()=>openNotes(rec,shelf[[...$('recs').children].indexOf(rec)])}));
 })).observe($('recs'),{childList:true,subtree:true});
 

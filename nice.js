@@ -23,6 +23,7 @@ css.textContent=`.back .t.on{font-weight:700}
 .pad.sleek:not(.listen) #app:not(.mini) #stage{bottom:196px}.pad.sleek:not(.listen) #app:not(.mini) #guest{top:calc(50% - 98px)}
 .pad.sleek:not(.listen):has(#bar.air:not(.min)) #app #stage{bottom:228px}.pad.sleek:not(.listen):has(#bar.air:not(.min)) #app #guest{top:calc(50% - 114px)}
 .pad.sleek #recs:has(.flip.on){translate:var(--sx) calc(var(--sy) - 20px)}
+.pad.sleek #guest footer{top:calc(100% + 20px)}
 .pad.sleek #bar.min{width:min(460px,94vw)}.pad.sleek #bar.min #now b{font-size:1.1rem}
 }
 @media(min-width:1080px) and (min-height:501px){.sleek #bar{transition:opacity .6s,translate .45s cubic-bezier(.2,1.05,.4,1)}.sleek.paneled:not(.listen) #bar{translate:-182px 0}}
@@ -73,6 +74,7 @@ undo.onclick=()=>{
   if(!to) return;
   set('shelf',shelf);target=shelf.findIndex(x=>x.id===to);window.touched=Date.now();draw();go(target);say('It is back on your shelf');
 };
+window.dropUndo=shut;
 addEventListener('resize',()=>{if(!bin.hidden)seat()});
 
 /* ---------- room for the player under a panel ---------- */
@@ -83,11 +85,11 @@ if(KIND!=='Computer') return;
 const press=id=>{const b=$(id);if(b&&!b.disabled)b.click()},titled=t=>document.querySelector('.top[title="'+t+'"]')?.click();
 const louder=d=>{const v=$('vol');if(v.disabled||!window.nowSt?.device)return;v.value=Math.max(0,Math.min(100,+v.value+d));v.dispatchEvent(new Event('change'));say('Volume '+v.value+'%')};
 const shelfKey=k=>stage.dispatchEvent(new KeyboardEvent('keydown',{key:k}));
-const DO={' ':()=>press('pp'),'/':()=>{window.shelfUI?.open(null);$('open').click();setTimeout(()=>$('q').select(),30)},l:()=>press('mic'),q:()=>press('qb'),d:()=>titled('Display mode'),ArrowUp:()=>louder(5),ArrowDown:()=>louder(-5)};
+const DO={' ':()=>press('pp'),'/':()=>{window.shelfUI?.open(null);$('open').click();setTimeout(()=>$('q').select(),30)},l:()=>press('mic'),q:()=>press('qb'),d:()=>titled('Display mode'),f:()=>{window.shelfUI?.open(null);window.findShelf?.()},ArrowUp:()=>louder(5),ArrowDown:()=>louder(-5)};
 let keys=null;
 if(window.shelfUI){
   const {mk,sheet,open}=shelfUI,[s,b]=sheet('keys','Keyboard shortcuts'),g=mk('div',{className:'ks'});keys=()=>open(s);
-  [['Space','Play or pause'],['← →','Flip through your shelf'],['Shift + ← →','Skip a song back or forward'],['↑ ↓','Volume'],['Enter','Turn the album over'],['L','Lyrics'],['Q','Up next'],['/','Search and add albums'],['D','Display mode'],['Esc','Close'],['?','Show this list']].forEach(([k,t])=>g.append(mk('kbd',{textContent:k}),mk('span',{textContent:t})));
+  [['Space','Play or pause'],['← →','Flip through your shelf'],['Shift + ← →','Skip a song back or forward'],['↑ ↓','Volume'],['Enter','Turn the album over'],['L','Lyrics'],['Q','Up next'],['F','Find on your shelf'],['/','Search and add albums'],['D','Display mode'],['Esc','Close'],['?','Show this list']].forEach(([k,t])=>g.append(mk('kbd',{textContent:k}),mk('span',{textContent:t})));
   b.append(g);const m=mk('button',{textContent:'Keyboard shortcuts',onclick:()=>{document.querySelector('header').hidden=true;keys()}});document.querySelector('header').insertBefore(m,$('look'));
 }
 addEventListener('keydown',e=>{

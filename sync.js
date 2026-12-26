@@ -6,13 +6,15 @@ const ui=window.shelfUI,R=window.shelfRadio,M=window.monthKit;if(!ui||!R||!M) re
 const {mk,lookB}=ui,SHELF='My albums shelf',NAME='My albums sync';
 const ABOUT='Keeps radio thumbs and past months in step across your devices. Deleting it turns that off until the next change.';
 const low=s=>s.toLowerCase().trim(),b36=n=>Math.round(n).toString(36),un36=s=>parseInt(s,36)||0,DAY=864e5,EPOCH=Date.UTC(2026,0,1);
-const OPTS={bg2:['color','room','cafe','lake','rain'],mood:['album','amber','neon','airy'],ledge:['wood','glass','float','table'],style:['flip','spines','crate'],rider:['mix','dirt','road','surf','ski']},FIRST=['color','album','wood','flip','mix'];
+const OPTS={bg2:['color','room','cafe','lake','rain','ocean','smoke','city','stars'],mood:['album','amber','neon','airy'],ledge:['wood','glass','float','table','milk','wall','case'],style:['flip','spines','crate'],rider:['mix','dirt','road','surf','ski'],vinyl:['match','black']},FIRST=['color','album','wood','flip','mix','match'];
+/* newer choices are written only when they differ, so older devices still read the code */
+const code=v=>{v=v.slice();while(v.length>5&&v[v.length-1]===FIRST[v.length-1])v.pop();return v.join('.')};
 const same=()=>get('sameLook',true);
 
 /* ---------- look and radio settings ---------- */
-const lookNow=()=>Object.keys(OPTS).map((k,i)=>get(k,FIRST[i])).join('.')+'~'+Object.entries(get('fonts',{})).filter(x=>x[1]).slice(0,14).map(([id,n])=>id.slice(0,5)+n).sort().join('_');
-const radioNow=()=>R.opt.kind+'.'+R.opt.dial;
-const meta=get('syncMeta',null)||{look:lookNow(),lookAt:lookNow()===FIRST.join('.')+'~'?0:1,radio:radioNow(),radioAt:radioNow()==='new.3'?0:1};
+const lookNow=()=>code(Object.keys(OPTS).map((k,i)=>get(k,FIRST[i])))+'~'+Object.entries(get('fonts',{})).filter(x=>x[1]).slice(0,14).map(([id,n])=>id.slice(0,5)+n).sort().join('_');
+const radioNow=()=>R.opt.kind+'.'+R.opt.dial+(R.opt.vibe==='any'?'':'.'+R.opt.vibe);
+const meta=get('syncMeta',null)||{look:lookNow(),lookAt:lookNow()===code(FIRST)+'~'?0:1,radio:radioNow(),radioAt:radioNow()==='new.3'?0:1};
 const keepMeta=()=>set('syncMeta',meta);
 function notice(){
   const l=lookNow(),r=radioNow();
@@ -20,23 +22,23 @@ function notice(){
   if(r!==meta.radio){meta.radio=r;meta.radioAt=Date.now();keepMeta()}
 }
 function wear(code){
-  const [a,f='']=code.split('~'),v=a.split('.');
+  const [a,f='']=code.split('~'),v=FIRST.map((x,i)=>a.split('.')[i]||x),PANEL={bg2:'Background',mood:'Color',ledge:'Shelf',vinyl:'Records'};
   Object.keys(OPTS).forEach((k,i)=>{
     if(!OPTS[k].includes(v[i])||get(k,FIRST[i])===v[i]) return;
-    if(i<3) document.querySelector('#looks [data-k="'+['Background','Color','Shelf'][i]+'"] [data-v="'+v[i]+'"]')?.click();
+    if(PANEL[k]) document.querySelector('#looks [data-k="'+PANEL[k]+'"] [data-v="'+v[i]+'"]')?.click();
     else{const s=document.querySelector('#looks select[aria-label="'+(k==='style'?'Shelf style':'Rider')+'"]');if(s){s.value=v[i];s.dispatchEvent(new Event('change'))}}
   });
   const fonts={};f.split('_').filter(Boolean).forEach(x=>{const a=shelf.find(s=>s.id.startsWith(x.slice(0,5))),n=+x.slice(5);if(a&&n>0&&n<4)fonts[a.id]=n});set('fonts',fonts);
 }
 async function settings(p){
   const m=(p.description||'').match(/\[1~([\w-]+)~([\w.-]+)~(\w*)~([\w-]+)~([\w.]+)\]/),r=m?{lookAt:un36(m[1]),look:m[2]+'~'+m[3],radioAt:un36(m[4]),radio:m[5]}:null;
-  let lookAt=r?.lookAt||0,look=r?.look||FIRST.join('.')+'~',radioAt=r?.radioAt||0,radio=r?.radio||'new.3',write=false;
+  let lookAt=r?.lookAt||0,look=r?.look||code(FIRST)+'~',radioAt=r?.radioAt||0,radio=r?.radio||'new.3',write=false;
   if(same()){
     if(meta.lookAt>lookAt){lookAt=meta.lookAt;look=meta.look;write=true}
     else if(r&&lookAt&&look!==meta.look){wear(look);await new Promise(r=>setTimeout(r,900));meta.look=lookNow();meta.lookAt=lookAt;keepMeta()}
   }
   if(meta.radioAt>radioAt){radioAt=meta.radioAt;radio=meta.radio;write=true}
-  else if(r&&radioAt&&radio!==meta.radio){const [k,d]=radio.split('.');if(['new','fresh','mix'].includes(k)&&+d>0&&+d<6){R.opt.kind=k;R.opt.dial=+d;R.refresh()}meta.radio=radioNow();meta.radioAt=radioAt;keepMeta()}
+  else if(r&&radioAt&&radio!==meta.radio){const [k,d,vb]=radio.split('.');if(['new','fresh','mix'].includes(k)&&+d>0&&+d<6){R.opt.kind=k;R.opt.dial=+d;R.opt.vibe=['mellow','upbeat','focus'].includes(vb)?vb:'any';R.refresh()}meta.radio=radioNow();meta.radioAt=radioAt;keepMeta()}
   if(!write) return;
   const words=(p.description||'').replace(/\s*\[1~[^\]]*\]/,'').trim()||'Keeps the album shelf in step across devices. One song stands for each album.';
   await api('/playlists/'+p.id,{method:'PUT',body:JSON.stringify({description:words+' [1~'+b36(lookAt)+'~'+look+'~'+b36(radioAt)+'~'+radio+']'})});
@@ -110,7 +112,7 @@ async function thumbs(p){
 const box=mk('input',{type:'checkbox',id:'sameLook',checked:same(),onchange:()=>{set('sameLook',box.checked);if(box.checked&&meta.lookAt)meta.lookAt=Math.min(meta.lookAt,1);keepMeta();soon(100)}}),note=mk('p',{});
 note.setAttribute('role','status');note.style.cssText='margin:6px 0 0;font-size:.88rem;opacity:.75';
 lookB.append(mk('label',{},'Same look on every device',box),note);
-let busy=false,again=false,timer=0,shelfSnap='',ok=0,bad='';
+let busy=false,again=false,timer=0,shelfSnap='',snapOf='',ok=0,bad='';
 const paint=()=>{const m=Math.floor((Date.now()-ok)/6e4);note.textContent=bad?'Syncing is paused: '+bad:ok?'Synced '+(m<1?'just now':m===1?'1 minute ago':m+' minutes ago'):'Syncing'};
 const soon=ms=>{clearTimeout(timer);timer=setTimeout(cycle,ms)};
 async function cycle(){
@@ -119,11 +121,16 @@ async function cycle(){
   if(busy){again=true;return}
   busy=true;notice();
   try{
-    let S=null,P=null;
-    for(let off=0;off<200&&!(S&&P);off+=50){const l=(await api('/me/playlists?limit=50&offset='+off)).items;S||=l.find(p=>p?.name===SHELF);P||=l.find(p=>p?.name===NAME);if(l.length<50)break}
+    let S=null,P=null,A=null,whole=false;const B=window.shelfBook,names=[],many=window.shelves?.on(),label=B.label();
+    for(let off=0;off<300&&(many||!(S&&P));off+=50){const l=(await api('/me/playlists?limit=50&offset='+off)).items;S||=l.find(p=>p?.name===SHELF);P||=l.find(p=>p?.name===NAME);A||=l.find(p=>p?.name===label);
+      l.forEach(p=>{if(p?.name?.startsWith(SHELF+': '))names.push(p.name.slice(SHELF.length+2))});if(l.length<50){whole=true;break}}
+    if(many)await window.shelves.found(names,whole);
+    if(snapOf!==label){snapOf=label;shelfSnap=''}
+    if(A&&label===B.label()){
+      if(shelfSnap&&A.snapshot_id!==shelfSnap&&!drag&&!document.querySelector('.flip.on')){await window.shelfSync?.();shelfSnap=A.snapshot_id}
+      else if(!shelfSnap)shelfSnap=A.snapshot_id;
+    }
     if(S){
-      if(shelfSnap&&S.snapshot_id!==shelfSnap&&!drag&&!document.querySelector('.flip.on')){await window.shelfSync?.();shelfSnap=S.snapshot_id}
-      else if(!shelfSnap)shelfSnap=S.snapshot_id;
       await settings(S);
     }
     if(P||Object.keys(R.fb.up).length||Object.keys(R.fb.down).length||lastMonths().length)await thumbs(P);

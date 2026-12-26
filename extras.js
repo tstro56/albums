@@ -421,7 +421,9 @@ function ride(cv){
 $('add').onclick=addPlaying;$('add').hidden=true;
 ['pointerdown','wheel','keydown'].forEach(e=>stage.addEventListener(e,()=>{window.touched=Date.now();if(guest){if(kara)stopSinging();hideGuest()}},{passive:true}));
 
-const NAME='My albums shelf';
+/* the shelf on show is saved in its own playlist; more shelves get the same name with their own after a colon */
+const NAME='My albums shelf',ABOUT='Keeps the album shelf in step across devices. One song stands for each album.';
+let label=(b=>b?.on&&b.now?NAME+': '+b.now:NAME)(get('shelves',null)),turn=0;
 let pid=null,ready=false,saved='',queue=Promise.resolve();
 const key=()=>shelf.map(a=>a.id).join();
 function needSignIn(){
@@ -432,12 +434,12 @@ function needSignIn(){
   say('Open the ••• menu and sign in again to turn on syncing');
 }
 /* Local and saved shelf are compared with the last shelf both agreed on, so nothing added on either side gets lost */
-const MOST=1000,mineNow=new Map();let retry=0;
+const MOST=1000,mines={};let mineNow=mines[label]=new Map(),retry=0;
 const ids=l=>l.map(a=>a.id);
 async function readSaved(){
-  const found=new Map();
+  const found=new Map(),pl=pid;
   for(let off=0;off<MOST;off+=50){
-    const l=(await api('/playlists/'+pid+'/items?limit=50&offset='+off)).items;
+    const l=(await api('/playlists/'+pl+'/items?limit=50&offset='+off)).items;
     l.forEach(x=>{const t=x.item||x.track;if(t?.album?.id&&!found.has(t.album.id))found.set(t.album.id,{...slim(t.album),uri:t.uri})});
     if(l.length<50) break;
   }
@@ -451,38 +453,54 @@ function merge(there){
   return[...out,...kept.filter(a=>!has.has(a.id))];
 }
 async function step(){
+  /* if the shelf is swapped while Spotify answers, this run stops before it can touch the other one */
+  const my=turn,same=()=>{if(turn!==my)throw Error('swapped')};
   if(!pid) for(let off=0;off<200&&!pid;off+=50){
-    const l=(await api('/me/playlists?limit=50&offset='+off)).items;
-    pid=l.find(p=>p?.name===NAME)?.id||null;
+    const l=(await api('/me/playlists?limit=50&offset='+off)).items;same();
+    pid=l.find(p=>p?.name===label)?.id||null;
     if(l.length<50) break;
   }
-  const there=pid?await readSaved():new Map(),was=key(),keep=shelf[target]?.id,next=pid?merge(there):shelf.slice();
+  const there=pid?await readSaved():new Map();same();
+  const was=key(),keep=shelf[target]?.id,next=pid?merge(there):shelf.slice();
   ready=true;
   const now=ids(next).join();
   if(now!==was){shelf=next;set('shelf',shelf);saved=now;target=Math.max(0,shelf.findIndex(a=>a.id===keep));pos=target;draw()}
   if(now!==[...there.keys()].join()&&(pid||next.length)){
     saved='';const list=next.slice(0,MOST);
     for(const a of list) if(!a.uri){try{a.uri=(await tracksOf(a.id))[0]?.uri}catch(e){if(!/404|not found|invalid/i.test(e.message))throw e}}
-    set('shelf',shelf);
-    if(!pid) pid=(await api('/me/playlists',{method:'POST',body:JSON.stringify({name:NAME,public:false,description:'Keeps the album shelf in step across devices. One song stands for each album.'})})).id;
-    const u=list.map(a=>a.uri).filter(Boolean);
-    await api('/playlists/'+pid+'/items',{method:'PUT',body:JSON.stringify({uris:u.slice(0,100)})});
-    for(let i=100;i<u.length;i+=100)await api('/playlists/'+pid+'/items',{method:'POST',body:JSON.stringify({uris:u.slice(i,i+100)})});
-    clearTimeout(retry);retry=setTimeout(()=>sync(),5000);
+    same();set('shelf',shelf);
+    if(!pid){const made=(await api('/me/playlists',{method:'POST',body:JSON.stringify({name:label,public:false,description:ABOUT})})).id;same();pid=made}
+    const u=list.map(a=>a.uri).filter(Boolean),pl=pid;
+    await api('/playlists/'+pl+'/items',{method:'PUT',body:JSON.stringify({uris:u.slice(0,100)})});
+    for(let i=100;i<u.length;i+=100)await api('/playlists/'+pl+'/items',{method:'POST',body:JSON.stringify({uris:u.slice(i,i+100)})});
+    same();clearTimeout(retry);retry=setTimeout(()=>sync(),5000);
   }
-  saved=now;set('shelfBase',ids(next));
+  same();saved=now;set('shelfBase',ids(next));
 }
 let known=new Set(ids(shelf));
 function push(){
   const l=ids(shelf);if(ready)l.forEach(id=>{if(!known.has(id))mineNow.set(id,Date.now())});known=new Set(l);
-  if(ready)queue=queue.then(()=>key()===saved?0:step()).catch(e=>{clearTimeout(retry);retry=setTimeout(push,20000);say('Your shelf is not saved to Spotify yet. It will try again by itself.')});
+  if(ready)queue=queue.then(()=>key()===saved?0:step()).catch(e=>{if(e.message==='swapped')return;clearTimeout(retry);retry=setTimeout(push,20000);say('Your shelf is not saved to Spotify yet. It will try again by itself.')});
 }
 async function sync(){
   if($('app').hidden) return;
   const job=queue.then(step);queue=job.catch(()=>{});
-  try{await job}catch(e){if(/scope|permission|forbidden|403/i.test(e.message))needSignIn();else{clearTimeout(retry);retry=setTimeout(sync,30000);if(!shelf.length)say('Your albums could not load yet. Trying again soon.')}}
+  try{await job}catch(e){if(e.message==='swapped')return;if(/scope|permission|forbidden|403/i.test(e.message))needSignIn();else{clearTimeout(retry);retry=setTimeout(sync,30000);if(!shelf.length)say('Your albums could not load yet. Trying again soon.')}}
 }
 window.shelfSync=sync;
+window.shelfBook={
+  main:NAME,label:()=>label,idle:()=>queue,
+  /* show another shelf: its own list, its own playlist, its own history */
+  swap(name,list,base){
+    clearTimeout(retry);turn++;label=name;pid=null;saved='';ready=false;mineNow=mines[label]||=new Map();
+    shelf=list;set('shelf',shelf);set('shelfBase',base);known=new Set(ids(shelf));
+    target=pos=0;last=-1;draw();return sync();
+  },
+  async rename(name){
+    await queue;const old=label;if(pid)await api('/playlists/'+pid,{method:'PUT',body:JSON.stringify({name})});
+    mines[name]=mines[old]||new Map();label=name;
+  }
+};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(ready||!shelf.length))sync()});
 (function begin(){
   if($('app').hidden){setTimeout(begin,300);return}

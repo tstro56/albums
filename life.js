@@ -20,6 +20,9 @@ document.head.append(mk('style',{textContent:`
 .gx #app:has(#guest) #recs{opacity:1}.gx #app:has(#guest) .front-most .disc,.gx #app:has(#guest) .corner{opacity:0!important;pointer-events:none}
 .sleek #app:has(#guest) #empty{visibility:hidden}
 #guest .cover,#guest canvas{touch-action:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+@media(min-width:701px) and (min-height:501px){.sleek #app #guest footer{top:calc(100% + 14px)}}
+@media(min-width:701px) and (min-height:501px) and (max-height:860px){.sleek #title.long{font-size:clamp(1.4rem,2.5vw,2rem);line-height:1.06}.sleek #title.longer{font-size:clamp(1.2rem,1.9vw,1.55rem);line-height:1.1}}
+@media(max-width:700px) and (max-height:680px){.sleek #app #guest footer{top:calc(100% + 2px)}.sleek #app #guest footer button{padding:7px 10px}}
 /* podcasts */
 .pod #shuf,.pod #mic{display:none!important}
 .sleek #bar .jumpy svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;width:30px;height:30px}.sleek #bar .jumpy svg path{fill:none!important}.sleek #bar .jumpy text{font:700 8.500px 'Bricolage Grotesque',Arial,sans-serif;fill:currentColor!important;stroke:none;text-anchor:middle}

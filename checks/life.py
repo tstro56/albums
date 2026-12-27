@@ -2,6 +2,7 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from mock import *
 import mock
+mock.DEV['laptop']=dict(viewport={'width':1272,'height':692})
 mock.DEV['small']=dict(viewport={'width':320,'height':568},has_touch=True,is_mobile=True,user_agent=IP)
 class Life(Spot):
     pod=False;down=False;dead=False;ms=100000;seeks=None;plays=None
@@ -15,7 +16,7 @@ class Life(Spot):
         if p.endswith('/player/devices') and s.dead: return await r.fulfill(json={'devices':[{'id':'d1','name':'My phone','type':'Smartphone','is_active':False,'supports_volume':True,'volume_percent':50},{'id':'d3','name':'PC','type':'Computer','is_active':False,'supports_volume':True,'volume_percent':50}]},headers=H)
         if s.pod and p=='/v1/me/player' and m=='GET':
             im=[{'url':s.album(3)['images'][0]['url'],'width':640,'height':640}]
-            return await r.fulfill(json={'is_playing':True,'progress_ms':s.ms,'shuffle_state':False,'currently_playing_type':'episode','context':{'uri':'spotify:show:abc','type':'show'},'device':{'id':'d1','name':'My iPhone','type':'Smartphone','is_active':True,'supports_volume':False,'volume_percent':100},'item':{'id':'ep1','type':'episode','uri':'spotify:episode:ep1','name':'2026.12.25: The Staling Process','duration_ms':985000,'images':im,'show':{'id':'abc','name':'Morning Somewhere','images':im,'uri':'spotify:show:abc'}}},headers=H)
+            return await r.fulfill(json={'is_playing':True,'progress_ms':s.ms,'shuffle_state':False,'currently_playing_type':'episode','context':{'uri':'spotify:show:abc','type':'show'},'device':{'id':'d1','name':'My iPhone','type':'Smartphone','is_active':True,'supports_volume':False,'volume_percent':100},'item':{'id':'ep1','type':'episode','uri':'spotify:episode:ep1','name':'What Does Everyone Know About the NBA, 90s TV, and Presidents?','duration_ms':985000,'images':im,'show':{'id':'abc','name':'Morning Somewhere','images':im,'uri':'spotify:show:abc'}}},headers=H)
         return await super().handle(r)
 async def main():
   async with async_playwright() as p:
@@ -33,8 +34,9 @@ async def main():
       sides=await J("()=>{const g=$('guest').getBoundingClientRect();return [...$('recs').children].filter(r=>!r.hidden&&+getComputedStyle($('recs')).opacity>.9).map(r=>r.querySelector('.front').getBoundingClientRect()).filter(r=>r.right>4&&r.left<innerWidth-4).map(r=>r.left+r.width/2<g.left+g.width/2?'left':'right')}")
       ok('albums on both sides of it','left' in sides and 'right' in sides,[sides,await J("()=>[document.body.className,guestGap,guestAt,target,pos,document.body.dataset.ledge]")]);await pg.screenshot(path=OUT+f'/life_{d}_pod.png')
       over=await J("()=>{const g=$('guest'),c=g.querySelector('.cover').getBoundingClientRect(),out=new Set;for(let i=1;i<8;i++)for(let j=1;j<8;j++){const e=document.elementFromPoint(c.left+c.width*i/8,c.top+c.height*j/8);if(e&&!g.contains(e)&&!e.closest('#bar,#tb,#rs'))out.add(e.id||e.className)}return [...out]}");ok('nothing covers it',not over,over)
-      g=await J(R,'#guest .cover')
-      if ENGINE=='chromium' and d!='desktop':
+      g=await J(R,'#guest .cover');ft=[await J("i=>{const r=document.querySelectorAll('#guest footer button')[i].getBoundingClientRect();return r.width?[r.left,r.top,r.right,r.bottom].map(Math.round):null}",i) for i in (1,2)];rb=await J(R,'#rb');ti=await J(R,'#title');hit=lambda a,b:a and b and a[0]<b[2] and b[0]<a[2] and a[1]<b[3] and b[1]<a[3]
+      ok('its buttons are not behind the radio button',not any(hit(x,rb) for x in ft),[ft,rb]);ok('a long title does not touch the cover',not hit(ti,g),[ti,g])
+      if ENGINE=='chromium' and d not in('desktop','laptop'):
         c=await pg.context.new_cdp_session(pg);X=(g[0]+g[2])/2;Y=(g[1]+g[3])/2
         async def T(k,*q): await c.send('Input.dispatchTouchEvent',{'type':k,'touchPoints':[{'x':x,'y':y,'id':1} for x,y in q]})
         await T('touchStart',(X,Y));
@@ -61,7 +63,7 @@ async def main():
       n=await J(ids);r=await J(R,'#undo');H_=DEV[d]['viewport']['height'];ok('moving an album offers undo',n!=o and r and r[1]>=0 and r[3]<=H_ and 'Moved' in await J("()=>$('undo').textContent"),[n==o,r]);await pg.screenshot(path=OUT+f'/life_{d}_undo.png')
       ok('undo can be pressed',await J("()=>{const u=document.querySelector('#undo button'),r=u.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===u}"));await J("()=>document.querySelector('#undo button').click()");await W(500)
       ok('undo puts it back',await J(ids)==o and await J("()=>[...document.querySelectorAll('#grid .g .al')].map(x=>x.dataset.id).join()")==o);await J("()=>$('grid').close()");await W(400);ok('undo note is back in place',await J("()=>$('undo').parentElement===$('app')"))
-      if d!='desktop':
+      if d not in('desktop','laptop'):
         await J("()=>flip()")
         try: await pg.wait_for_function("()=>!!document.querySelector('#tip')",timeout=20000);await W(500)
         except Exception: pass

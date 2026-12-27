@@ -7,7 +7,7 @@ import subprocess,sys,os,re,time,glob,html.parser
 from concurrent.futures import ThreadPoolExecutor
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.environ.get('SITE',os.path.dirname(HERE))
 QUICK=[['homescreen'],['looks','tablet,iphone,small'],['looks','tabletup,iphoneside,desktop']]
-FULL=QUICK+[['connection'],['features'],['shelves'],['neighbors'],['fingers'],['volume'],['sleep'],['design'],['life','iphone,tablet'],['life','iphoneside,small,desktop'],['slowstart'],['offline'],['random_taps','71','40','tablet,iphone','SHELVES'],['random_taps','72','40','iphoneside,desktop','SHELVES']]
+FULL=QUICK+[['connection'],['features'],['shelves'],['neighbors'],['fingers'],['volume'],['sleep'],['design'],['life','iphone,tablet'],['life','iphoneside,small,laptop'],['slowstart'],['offline'],['random_taps','71','40','tablet,iphone','SHELVES'],['random_taps','72','40','iphoneside,desktop','SHELVES']]
 SAFARI=[['homescreen'],['looks','iphone,small'],['looks','iphoneside'],['design','iphone,iphoneside'],['life','iphone'],['life','iphoneside']]
 WRONG=re.compile(r'^\s*(BAD|BUG|FAIL)\b|Traceback|MOCK |problems: [1-9]',re.M)
 

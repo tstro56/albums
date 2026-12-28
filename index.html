@@ -23,7 +23,7 @@ html,body,button,a{touch-action:manipulation}html{-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit;background:#ffffff12;border:1px solid #ffffff26;border-radius:99px;padding:9px 16px;max-width:100%}input,select{font-size:16px}
 select option{background:#211713}button{cursor:pointer}.main{background:var(--acc);border-color:var(--acc);color:#261706}
 [hidden]{display:none!important}
-#bg,#bg>*,#fx{position:fixed;inset:0;pointer-events:none}#bg{z-index:-1;overflow:hidden}
+#bg,#bg>*,#fx{position:fixed;inset:0;pointer-events:none}#bg{z-index:-1;overflow:hidden}body.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #photo{inset:-4%;background:center/cover url(https://images.unsplash.com/photo-1696814543693-31fcf942ccb7?w=2000&q=75&auto=format);filter:blur(5px) brightness(.55) saturate(1.1);animation:drift 40s ease-in-out infinite alternate}
 .cafe #photo{background-image:url(https://images.unsplash.com/photo-1600093463592-8e36ae95ef56?w=2000&q=75&auto=format)}
 .rain #photo{background-image:url(https://images.unsplash.com/photo-1548232979-6c557ee14752?w=2000&q=75&auto=format)}
@@ -433,12 +433,12 @@ requestAnimationFrame(fx);
   if(back.get('error')){history.replaceState(0,'',redirect);tell('The sign-in was cancelled. Tap the button to try again.')}
   try{
     if(code){history.replaceState(0,'',redirect);await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:get('ver','')})}
-    if(get('tok2',null)){$('setup').hidden=true;$('app').hidden=false;draw();devices()}
+    if(get('tok2',null)){$('setup').hidden=true;$('app').hidden=false;draw();run(findDevices)()}
   }catch(e){tell(e.message)}
 })();
 </script>
 <script src="extras.js?v=18"></script>
-<script src="sleek.js?v=21"></script>
+<script src="sleek.js?v=22"></script>
 <script src="radio.js?v=7"></script>
 <script src="more.js?v=5"></script>
 <script src="month.js?v=3"></script>

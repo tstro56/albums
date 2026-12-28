@@ -8,5 +8,7 @@ async def main():
     async def late(r): await asyncio.sleep(5);await r.fulfill(body=open(ROOT+'/life.js','rb').read(),content_type='text/javascript')
     await pg.route('**/life.js*',late);await pg.goto('https://app.test/',wait_until='commit');await pg.wait_for_timeout(11000)
     x=await J("()=>[!!$('guest'),document.body.classList.contains('gx'),guestGap]");good=x[0] and x[1] and x[2]==1
-    print('  ok   shelf shows behind it after a slow start' if good else '  BAD  shelf missing after a slow start %s'%x);print('  ok   no errors' if not [x for x in pg.errs if 'vibrat' not in x] else '  BAD  %s'%pg.errs[:3]);await b.close()
+    print('  ok   shelf shows behind it after a slow start' if good else '  BAD  shelf missing after a slow start %s'%x);print('  ok   no errors' if not [x for x in pg.errs if 'vibrat' not in x] else '  BAD  %s'%pg.errs[:3]);await pg.context.close()
+    s=Spot(24);s.nodev=1;s.fault='nothing';pg=await page(b,s,'tablet',shelf=range(6),wait=3000);m=await pg.evaluate("()=>$('msg').textContent");print('  ok   opening the page with every device asleep says nothing' if not m else '  BAD  a message just from opening: '+m)
+    await b.close()
 asyncio.run(main())

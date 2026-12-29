@@ -57,7 +57,6 @@ class Spot:
             if ep and 'episode' not in q.get('additional_types',''): it=None
             return await J({'is_playing':s.playing,'progress_ms':min(s.progress(),200000),'shuffle_state':s.shuffle,'currently_playing_type':'episode' if ep else 'track','device':{'id':'d1','name':'My phone','type':'Smartphone','is_active':True,'supports_volume':True,'volume_percent':s.vol},'item':it})
         if path=='/me/player' : return await no()
-        if path=='/me/player/devices' and getattr(s,'nodev',0): return await J({'devices':[]})
         if path=='/me/player/devices': return await J({'devices':[{'id':'d1','name':'My phone','type':'Smartphone','is_active':True},{'id':'d2','name':'Tab','type':'Tablet'},{'id':'d3','name':'PC','type':'Computer'}]})
         if path=='/me/player/queue' and m=='GET': return await J({'currently_playing':s.cur(),'queue':[s.cur(k) for k in range(1,16)]})
         if path in('/me/player/next','/me/player/previous'): s.i=max(0,s.i+(1 if 'next' in path else -1));s.t0=time.time();s.pos=0;s.playing=True;return await no()

@@ -224,25 +224,8 @@ const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]
 const toHsl=([r,g,b])=>{const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m;let H=0;if(d)H=M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;return[H*60,d?d/(1-Math.abs(2*l-1)):0,l]};
 const hsl=(H,s,l)=>{H=((H%360)+360)%360;const f=k=>{k=(k+H/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0),f(8),f(4)]};
 const rgb=c=>'rgb('+c.map(x=>Math.round(Math.max(0,Math.min(1,x))*255))+')';
-/* A computer without a working graphics chip draws this on its processor, and that can lock up the whole browser.
-   Those get still colors instead: known by name, by being far too slow, or because the page froze while starting last time. */
-const WEAK=6048e5,chosen=get('quality',0);
-let shots=0,strikes=0,sharp=0;
-const started=()=>localStorage.removeItem('skytry');
-function giveUp(remember){
-  if(remember)set('weak',Date.now());started();
-  const x=gl;U1=null;gl=null;sky?.remove();body.classList.add('lite');x?.getExtension('WEBGL_lose_context')?.loseContext();
-}
-const byHand=g=>{const e=g.getExtension('WEBGL_debug_renderer_info');return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)))};
-addEventListener('pagehide',started);document.addEventListener('visibilitychange',()=>{if(document.hidden)started()});
 function openSky(){
-  if(!chosen){
-    if(get('skytry',0)){giveUp(true);return}
-    if(Date.now()-get('weak',0)<WEAK){giveUp();return}
-    set("skytry",1);shots=0;
-  }
-  sky=mk('canvas',{id:'sky'});$('bg').append(sky);gl=sky.getContext('webgl',{antialias:false,alpha:false,failIfMajorPerformanceCaveat:!chosen});tex={};
-  if(!chosen&&(!gl||byHand(gl))){giveUp();return}
+  sky=mk('canvas',{id:'sky'});$('bg').append(sky);gl=sky.getContext('webgl',{antialias:false,alpha:false});tex={};
   if(gl)try{
     const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
     const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
@@ -270,21 +253,12 @@ function load(k){
     tex[k].t=x;tex[k].s=[i.width,i.height];ok()};i.onerror=()=>{delete tex[k];no(Error('That background could not load. Check your connection.'))};i.src=U+PHOTOS[k]+'?w=1600'+Q});
 }
 const GRADE={album:[.38,.72],amber:[.34,.74],neon:[.68,.5],airy:[.22,1.12]};
-let late=0,lates=0,grade=GRADE.album.slice(),t0=0,lastF=0,slow=0,count=0,q=get('quality',0)||.7;
+let grade=GRADE.album.slice(),t0=0,lastF=0,slow=0,count=0,q=get('quality',0)||.7;
 function paintSky(now){
   requestAnimationFrame(paintSky);
   if(!U1||!goal||document.hidden||now-lastF<(window.gliding?64:31)) return;
   const gap=now-lastF;lastF=now;if(window.gliding)slow=count=0;
   if(gap<400&&!window.gliding&&!get('quality',0)&&mix>=1){slow+=gap;if(++count===40){if(slow/40>52&&q>.36)q*=.78;slow=count=0}}
-  if(!chosen){
-    if(++shots===25)started();
-    /* about a second and a half of very slow pictures: draw it much smaller; if that does not help, stop drawing it */
-    if(!window.gliding&&gap<5000){late+=gap;if(++lates>=3&&late>1500){
-      const each=late/lates;late=lates=0;
-      if(each>(mix<1?250:120)){if(strikes++){giveUp(true);recolor();return}sharp=q;q=Math.min(q,.36)}
-      else if(strikes){strikes=0;if(each<45&&sharp){q=sharp;sharp=0}}
-    }}else late=lates=0;
-  }
   const w=Math.round(innerWidth*q),hh=Math.round(innerHeight*q);
   if(sky.width!==w||sky.height!==hh){sky.width=w;sky.height=hh;gl.viewport(0,0,w,hh)}
   if(!still)t0+=Math.min(gap,100)/1000;
@@ -325,9 +299,7 @@ function recolor(){
   const st=body.style;st.setProperty('--acc',rgb(acc));st.setProperty('--on',lum(acc)>.36?'#171008':'#ffffff');
   if(mood!=='airy'){const k=lerp(goal[0],goal[1],.3).map(v=>v*.75);st.setProperty('--card',rgb(k).replace('rgb','rgba').replace(')',',.84)'))}else st.removeProperty('--card');
   body.dataset.mood=mood;
-  if(!U1){const c=goal.map(rgb),soft=(i,a)=>c[i].replace('rgb','rgba').replace(')',','+a+')');
-    $('bg').style.background=!body.classList.contains('lite')?'linear-gradient('+c.join(',')+')':PHOTOS[scene]?'linear-gradient('+soft(0,.45)+','+soft(0,.6)+'),url('+U+PHOTOS[scene]+'?w=1600'+Q+') center/cover '+c[0]
-      :'radial-gradient(ellipse 60% 70% at 22% 18%,'+soft(2,.55)+',#0000),radial-gradient(ellipse 55% 75% at 84% 34%,'+soft(1,.95)+',#0000),radial-gradient(ellipse 70% 45% at 52% 104%,'+soft(2,.4)+',#0000),linear-gradient('+c[1]+','+c[0]+')'}
+  if(!U1)$('bg').style.background='linear-gradient('+goal.map(rgb).join(',')+')';
 }
 recolor();
 
@@ -397,7 +369,7 @@ const thumb=k=>'url('+U+PHOTOS[k]+'?w=300'+Q+') center/cover';
 choices('Background',[['color','Living color','radial-gradient(circle at 25% 30%,#ff8a5c,#0000 55%),radial-gradient(circle at 80% 70%,#5b6bff,#0000 60%),#a03a86'],['room','Living room',thumb('room')],['cafe','Coffee shop',thumb('cafe')],['lake','Mountain lake','linear-gradient(#5b7fb5,#ffc58f 48%,#38506e 50%,#1b2c42)'],['rain','Rainy night',thumb('rain')],['ocean','Ocean waves','radial-gradient(circle at 74% 36%,#fff3cf 0 7%,#ffcf8a88 8%,#0000 34%),linear-gradient(#ff9d6e,#ffd49a 52%,#2f7f93 54%,#0f3450)'],['smoke','Drifting smoke','radial-gradient(ellipse 30% 90% at 35% 80%,#d6b6ff99,#0000 70%),radial-gradient(ellipse 26% 80% at 64% 40%,#7d8cff99,#0000 70%),#120d22'],['city','City lights','radial-gradient(circle at 22% 78%,#ffcf7acc 0 6%,#0000 7%),radial-gradient(circle at 68% 84%,#ff8f6bbb 0 8%,#0000 9%),repeating-linear-gradient(90deg,#141a33 0 13px,#0000 13px 21px,#1c2446 21px 31px) 0 100%/100% 62% no-repeat,linear-gradient(#131a3a,#5a4a86)'],['stars','Starry sky','radial-gradient(circle at 20% 30%,#fff 0 1.5%,#0000 2%),radial-gradient(circle at 60% 18%,#fff 0 1.2%,#0000 2%),radial-gradient(circle at 82% 48%,#fff 0 1.6%,#0000 2%),radial-gradient(circle at 40% 62%,#fff 0 1%,#0000 2%),linear-gradient(120deg,#0000 35%,#b9a6ff55 50%,#0000 65%),linear-gradient(#0a0e2a,#2b2a5e)']],scene,async v=>{
   if(v===scene) return;
   try{await load(v)}catch(e){say(e.message);return}
-  from=scene;scene=v;set('bg2',v);mix=0;if(!U1)recolor();setTimeout(bounce,still?0:650);
+  from=scene;scene=v;set('bg2',v);mix=0;setTimeout(bounce,still?0:650);
 });
 choices('Color',[['album','From the album','linear-gradient(100deg,#e4572e,#f3a712 40%,#29335c 75%,#669bbc)'],['amber','Warm amber','linear-gradient(100deg,#3a1a0a,#b5651d,#ffd08a)'],['neon','Neon night','linear-gradient(100deg,#0a0618,#ff2bd6 55%,#22e6ff)'],['airy','Bright and airy','linear-gradient(100deg,#bfe0ee,#fff6e6,#ffd9cf)']],mood,v=>{mood=v;set('mood',v);recolor();bounce()});
 choices('Shelf',[['wood','Wood shelf','linear-gradient(#0000 60%,#c98d52 61% 74%,#5b3318 75% 80%,#0000 81%),#7f7f7f33'],['glass','Lit glass','linear-gradient(#0000 62%,#fff 63% 67%,#8fd3ff 68%,#0000 95%),#7f7f7f33'],['float','Floating','radial-gradient(ellipse 34% 9% at 50% 84%,#000a,#0000),linear-gradient(90deg,#0000 38%,#ffb36b 38% 62%,#0000 62%) 0 9px/100% 26px no-repeat,#7f7f7f33'],['milk','Milk crate','linear-gradient(#0000 48%,#e9b04a 49% 54%,#0000 55%),radial-gradient(circle,#0000 34%,#e9b04a 37%) 50% 100%/14px 14px,#7f7f7f33'],['wall','Wall ledge','linear-gradient(#0000 60%,#fff 61% 65%,#d9d2c7 66% 74%,#0006 75%,#0000 95%),#8a8378'],['case','Lit cabinet','linear-gradient(#5b3a22 0 9%,#ffdf9e 10% 13%,#0000 45%),linear-gradient(#0000 76%,#6b4529 77% 88%,#0000 89%),#3a2616'],['table','Record player','radial-gradient(circle at 50% 50%,#ffb36b 0 9px,#111 10px 25px,#0000 26px),linear-gradient(#8a5730,#5b3318)']],ledge,v=>{

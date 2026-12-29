@@ -59,6 +59,24 @@ css.textContent=`
 #app:has(#guest) #recs{opacity:0}
 #guest{overflow:visible}#guest canvas,#guest .cover{border-radius:6px}#guest .cover{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}#guest.back .cover,#guest.singing .cover{display:none}#guest:not(.back) header{display:none}#guest:not(.back) .next,#guest.singing .turn{display:none}#guest footer{white-space:nowrap;bottom:auto;top:calc(100% + 12px)}
 @media(max-height:620px){#cap{display:none}}
+/* lyrics for an album that is not on the shelf, on a computer: an open double sleeve, cover left and words right */
+@media(min-width:701px) and (min-height:501px){
+.sleek #guest.fold.singing{--room:calc(100vh - var(--barh,186px) - 86px);--h:min(560px,50vw - 75px,var(--room));top:calc(34px + (var(--room) - var(--h))/2);transform:translateX(-50%);width:calc(var(--h)*2);height:var(--h)}
+.sleek #guest.fold.singing canvas,.sleek #guest.fold.singing footer{display:none}
+.sleek #guest.fold.singing .cover{display:block;width:50%;object-fit:cover;border-radius:6px 0 0 6px;pointer-events:none}
+.sleek #guest.fold.singing::after{content:"";position:absolute;inset:0 calc(50% - 14px);background:linear-gradient(90deg,#0000,#0005 46%,#0008 50%,#fff2 54%,#0000);pointer-events:none}
+.sleek #guest.fold .lyr{inset:0 0 0 50%;padding:0 22px;border-radius:0 6px 6px 0;background:var(--sleeve);color:var(--print);font-size:1.5rem;line-height:1.3;scrollbar-width:none}
+.sleek #guest.fold .lyr::before,.sleek #guest.fold .lyr::after{content:"";display:block;position:sticky;z-index:1;height:90px;margin:0 -22px;pointer-events:none}
+.sleek #guest.fold .lyr::before{top:0;margin-bottom:-90px;background:linear-gradient(var(--sleeve) 25%,color-mix(in srgb,var(--sleeve) 0%,transparent))}
+.sleek #guest.fold .lyr::after{bottom:0;margin-top:-90px;background:linear-gradient(color-mix(in srgb,var(--sleeve) 0%,transparent),var(--sleeve) 78%)}
+.sleek #guest.fold .lyr h3{display:none}
+.sleek #guest.fold .lyr p{max-width:84%;margin:0 auto 20px;transition:opacity .35s,transform .35s cubic-bezier(.2,1,.4,1)}
+.sleek #guest.fold .lyr h3+p{margin-top:72px;clear:both}.sleek #guest.fold .lyr p.on{transform:scale(1.18)}.sleek #guest.fold .lyr p.plain{max-width:none;font-size:1.1rem;line-height:1.5}
+.sleek #guest.fold .lyr p:last-of-type{margin-bottom:calc(var(--h)*.5)}
+.sleek #guest.fold .lyr .close{float:right;top:10px;z-index:2;width:40px;height:40px;margin:10px -12px 0 0;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--sleeve) 80%,#000);color:var(--print);font-size:0}
+.sleek #guest.fold .lyr .close::before{content:"×";font:400 1.5rem/40px Inter,sans-serif}
+#app:has(#guest.fold.singing) #cap{opacity:0!important}
+}
 `;
 document.head.append(css);
 
@@ -387,7 +405,9 @@ function guestLyrics(){
   showGuest();
   if(!guest) return;
   guest.classList.add('singing');
-  return guest.querySelector('.lyr');
+  const box=guest.querySelector('.lyr');
+  if(KIND==='Computer'&&!guest.classList.contains('fold')){guest.classList.add('fold');tint({id:'guest',img:st.item.album.images[0]?.url},box)}
+  return box;
 }
 const RIDERS={
   dirt:{line:'#f0b35a',fill:'#0d0907',puff:'#f0b35a',up:13,flips:1},

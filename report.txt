@@ -1,0 +1,55 @@
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  homescreen  (24 checks, 52 s)
+  PASS  looks tablet,iphone,small  (39 checks, 229 s)
+  PASS  looks tabletup,iphoneside,desktop  (37 checks, 221 s)
+
+OK TO GO LIVE: 100 checks passed
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  connection  (21 checks, 310 s)
+  PASS  features  (70 checks, 322 s)
+
+OK TO GO LIVE: 91 checks passed
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  shelves  (28 checks, 176 s)
+  PASS  volume  (86 checks, 202 s)
+
+OK TO GO LIVE: 114 checks passed
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  neighbors  (1 checks, 249 s)
+
+OK TO GO LIVE: 1 checks passed
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  fingers  (47 checks, 130 s)
+  PASS  sleep  (33 checks, 252 s)
+
+OK TO GO LIVE: 80 checks passed
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  design  (70 checks, 205 s)
+  PASS  random_taps 71 40 tablet,iphone SHELVES  (4 checks, 87 s)
+  PASS  random_taps 72 40 iphoneside,desktop SHELVES  (4 checks, 86 s)
+
+OK TO GO LIVE: 78 checks passed
+Checking /home/runner/work/albums/albums in chromium
+  PASS  files
+  PASS  life iphone,tablet  (72 checks, 278 s)
+  PASS  life iphoneside,small,laptop  (104 checks, 387 s)
+  PASS  slowstart  (2 checks, 22 s)
+  PASS  offline  (6 checks, 21 s)
+
+OK TO GO LIVE: 184 checks passed
+Checking /home/runner/work/albums/albums in webkit
+  PASS  files
+  PASS  homescreen  (20 checks, 54 s)
+  PASS  looks iphone,small  (26 checks, 157 s)
+  PASS  looks iphoneside  (11 checks, 63 s)
+  PASS  design iphone,iphoneside  (34 checks, 91 s)
+  PASS  life iphone  (35 checks, 128 s)
+  PASS  life iphoneside  (35 checks, 128 s)
+
+OK TO GO LIVE: 161 checks passed
